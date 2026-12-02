@@ -1,14 +1,14 @@
 # 《同行计划》FastAPI 接口契约 v0.1
 
-本契约供 Flutter Android、FastAPI 服务和 B 的 Python 检测器对接。第二周的 FastAPI 服务提供建房、加入、个人偏好和房间快照。房间在 `collecting` 阶段，候选、确认和变更的请求示例供后续开发。服务启动和 SQLite 配置见[后端运行说明](week2-backend-run.md)。
+本契约供 Flutter Android、FastAPI 服务和 B 的 Python 规划器及检测器对接。第二周已实现建房、加入、个人偏好和房间快照。第三周契约覆盖候选发布、投票、选定、同版本确认和返回收集，供 A/B/C 联调评审，路由状态见第 2 节。服务启动和 SQLite 配置见[后端运行说明](week2-backend-run.md)。
 
-2026-11-20 补充缺项、时间、预算及版本处理示例。以下检测结果以 `main@8cd1f77`、共享样例 1.1 为依据；B/C 的书面回签与 Android 真机联验状态见[验收记录](week1-demo.md)。C 交来的 APK 使用样例 1.2，统一后的源样例和构建提交仍待 C 归档，本次保留仓库 1.1 作为可复跑基线。
+第 4 节保留共享样例 1.1 的历史检测结果。Android 已归档 1.1 固定回归和 1.2 离线扩展，版本与哈希见[构建记录](week2-android-evidence.md)。第 2 节的第三周示例使用同一组房间、成员和候选 ID，供实现和测试核对。
 
 ## 1. 通用约定
 
-- 基址为 `/api/v0.1`，请求和响应均用 JSON。下面的时间、金额、成员、候选和节点对应 [共享演示样例](../fixtures/demo-trip.json)。示例房间为 `r-demo`，样例邀请码和成员凭证只用于说明格式。
+- 基址为 `/api/v0.1`，请求和响应均用 JSON。下面的时间、金额、成员、候选和节点对应[共享演示样例](../fixtures/demo-trip.json)。示例房间为 `r-demo`，样例邀请码和成员凭证只用于说明格式。
 - 建房发放发起人身份 `m01`；同一邀请码给另外三台手机各分配一个独立身份 `m02`–`m04`。服务端以 `Authorization: Bearer <member_token>` 识别房间成员。邀请码只用于加入，显示名只用于展示，请求体不得传入 `member_id`、`actor_id` 或角色来指定操作者。客户端应保存本机凭证，禁止在界面或日志展示。
-- `organizer` 也是组内成员，同样要提交个人偏好和确认所选版本。每个成员可改自己的偏好、读取房间快照及确认自己的当前版本。仅发起人可发布候选、选或改选、返回补填、开始行程及处理降雨变更。服务端检查所有权限和阶段。
+- `organizer` 也是组内成员，同样要提交个人偏好、投票和确认所选版本。每个成员可改自己的偏好、读取房间快照、投自己的票及确认当前版本。仅发起人可发布候选、选或改选、返回补填、开始行程及处理降雨变更。服务端检查所有权限和阶段。
 - 成员、候选、节点 ID 均按字符串处理，稳定且不复用；成员 ID 在房间内唯一。金额均为人民币整数分，例如 `6400` 为 64 元。时间用带偏移的 ISO 8601，例如 `2026-11-21T13:30:00+08:00`，房间时区为 `Asia/Shanghai`。时间窗的开始必须早于结束。
 - HTTP 成功返回下列业务对象；所有失败使用第 5 节的 `error` 结构。快照通过 GET 读取。App 在成功写入后以及重进房间时刷新；四机验收可手动刷新，不依赖实时推送。
 
@@ -20,8 +20,11 @@
 | 加入 | `POST /rooms/join` | 持有效邀请码的设备 | 已实现 |
 | 保存个人偏好 | `PUT /rooms/{room_id}/preferences/me` | 房间成员本人 | 已实现 |
 | 读取房间快照 | `GET /rooms/{room_id}` | 房间成员 | 已实现 |
-| 选择候选 | `POST /rooms/{room_id}/selection` | 发起人 | 预留 |
-| 确认同一版本 | `POST /rooms/{room_id}/confirmations` | 房间成员本人 | 预留 |
+| 发布候选 | `POST /rooms/{room_id}/candidates/publish` | 发起人 | 第三周契约，待实现 |
+| 投票或改投 | `PUT /rooms/{room_id}/votes/me` | 房间成员本人 | 第三周契约，待实现 |
+| 选择候选 | `POST /rooms/{room_id}/selection` | 发起人 | 第三周契约，待实现 |
+| 确认同一版本 | `POST /rooms/{room_id}/confirmations` | 房间成员本人 | 第三周契约，待实现 |
+| 返回收集 | `POST /rooms/{room_id}/reopen` | 发起人 | 第三周契约，待实现 |
 
 ### 2.1 建房
 
@@ -127,6 +130,8 @@
 
 B 的直接调用接口目前只校验预算口径字段是否完整，尚未换算按组或不含往返交通的预算；HTTP 服务须先执行上述限制再调用检测器。App 0.2.0 已统一上海时区换算，自动化与真机复验范围见[Android 交付](week2-android.md)。
 
+第三周服务在成功响应中追加 `preference_revision`。新房间从 `0` 开始，每次首次提交或已存表单内容实际改变时加 `1`。相同内容以校验、归一化后的表单比较，忽略 JSON 对象键顺序。相同表单重试和校验失败保持原值。第二周已有房间升级时保留身份和表单，为当前输入建立初始修订 `0`，后续保存按同一规则递增。
+
 交通统一按 [机器码表](../schemas/transport-codes.json) 传输：`metro / bus / taxi / walk / bicycle`；仅将旧值 `bike` 映射为 `bicycle` 并去重，区分大小写。HTTP 输入的未知码、`none`、`other`、空列表返回 422。快照汇总还会兼容历史已存表单中的 `bike`；检测器在比较时归一，保留原始输入和指纹。离线原型的自定义交通继续使用独立的扩展样例，不自动转成联机交通码。
 
 ### 2.4 读取房间快照
@@ -168,19 +173,32 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 
 - `members` 只含已入房成员，`submission_status` 为 `pending` 或 `submitted`；快照不含任何成员凭证或他人完整表单。
 - `summary.min_budget_cap` 为四人含往返交通的个人预算上限中的最小值，单位为分；它供比较行程参考。候选可行性仍按每位成员的实际承担额与其本人上限验证。
-- 当前四接口只覆盖收集阶段。快照中的 `candidates` 固定返回 `[]`，`selected_plan`、`locked_plan`、`active_plan`、`confirmation_progress` 和 `pending_change` 均返回 `null`。后续候选和变更路由接入后再填入对应信息。
+- 示例是第二周快照，第三周追加下表字段。旧客户端仍可读取同名字段。第三周客户端访问第二周服务时，缺失 `preference_revision` 表示该服务只支持收集流程，页面保留原有房间功能。
 - `candidates` 是已发布候选数组。每项沿用样例的 `candidate_id`、`display_name`、`window`、`cost_per_member`、`nodes`，另带完整 `rule_result`。未发布时为空数组，发布后包含通过、不通过和缺项结果。算法结果见第 4 节。
 - `selected_plan`、`locked_plan` 为 `{ "candidate_id": "c02", "version": "v1" }` 或 `null`。尚未开始行程时 `active_plan` 为 `null`；开始后带同样的 `candidate_id`、`version` 以及实际执行的 `window`、`cost_per_member`、`nodes`。待变更时它仍返回原行程，`pending_change` 另带可提交的预览。
 - `confirmation_progress` 未选中时为 `null`，选中后包括 `mode`、`confirmed_member_ids`、`required_count`（格式见下）。变更应用后用 `mode: "organizer_change"`、`confirmed_member_ids: []`、`required_count: 0`；App 显示“发起人已确认变更”，继续保留原版本的成员确认记录。
 
+第三周 `GET` 以及发布、投票、返回收集的成功响应使用同一快照结构。选定和确认沿用本节后面的成功响应，App 写入成功后再读 `GET`。
+
+| 新增字段 | 类型与语义 |
+| --- | --- |
+| `preference_revision` | 非负整数。标识当前四份偏好的组合，保存语义见第 2.3 节。 |
+| `collection_round` | 正整数。新房间和升级房间从 `1` 开始，每次成功返回收集时加 `1`。跨重启保留。 |
+| `candidate_batch` | 对象或 `null`。有批次时返回 `candidate_batch_id`、`preference_revision`、`input_hash`、`dataset_version`、`planner_version`、`feasible_count` 和 `summary_message`。`summary_message` 为字符串或 `null`，可行数少于 3 时给出实际数量和原因。 |
+| `voting` | 对象或 `null`。有批次时返回 `status`、`voted_count`、`required_count`、`counts`、`my_candidate_id` 和 `recommended_candidate_id`。`status` 为 `open`、`frozen` 或 `unavailable`，分别表示可投、选定后冻结、没有可行候选。 |
+
+`candidate_batch_id` 是房间内唯一且永不复用的字符串。`input_hash` 由服务端记录，标识本次规划的完整输入。`dataset_version` 和 `planner_version` 分别指明使用的数据与算法版本。`rule_result.input_fingerprint` 仍由 B 为原检测输入生成。`selected_plan.version` 标识实际选择与成员确认，跨改选、返回收集和重启单调递增。
+
+`voting.required_count` 等于 `4`。`counts` 是候选 ID 到整数票数的对象，包含当前批次所有可投候选，零票也返回。`voted_count` 等于 `counts` 之和。`my_candidate_id` 随凭证变化，未投为 `null`。其他成员的个人选票留在服务端。`recommended_candidate_id` 在投满 4/4 前为 `null`。同一房间的票数、推荐及实际选定对所有成员一致。
+
 ### 2.5 选择候选
 
-`POST /rooms/r-demo/selection`。发起人在 `candidates` 或 `confirming` 阶段选择 `feasible` 候选。首选产生 `v1`，改选分配下一版本、清空上一版本的确认和锁定；重复选择当前候选返回当前版本和当前进度。
+`POST /rooms/r-demo/selection`。发起人在当前批次投满 4/4 后，于 `candidates` 或 `confirming` 阶段选择任一 `feasible` 候选。`expected_plan_version` 必填，首选传 `null`，改选传快照中当前选定版本。首选产生 `v1`，冻结投票并进入 `confirming`。改选分配下一版本、清空当前确认和锁定，历史仍归原版本。同一批次重复选择当前候选返回 `200` 及当前进度。请求改到另一候选时，预期版本必须匹配当前选定版本，否则返回 `409 STALE_PLAN_VERSION`。
 
 请求：
 
 ```json
-{ "candidate_id": "c02" }
+{ "candidate_batch_id": "b01", "candidate_id": "c02", "expected_plan_version": null }
 ```
 
 `200 OK`：
@@ -201,7 +219,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 
 ### 2.6 确认同一版本
 
-`POST /rooms/r-demo/confirmations`。每位成员用自己的凭证提交快照里的 `candidate_id` 和 `version`。同一成员重复确认当前版本返回 `200`、`accepted_new: false`，不增加人数和事件；候选或版本已更新返回 `409 STALE_PLAN_VERSION`。最后一人确认后锁定，阶段仍为 `confirming`，等发起人开始行程。
+`POST /rooms/r-demo/confirmations`。每位成员用自己的凭证提交快照里的 `candidate_id` 和 `version`。同一成员重复确认当前版本返回 `200`、`accepted_new: false`，人数和事件保持原值。改选后提交旧版本，或返回收集后再提交旧确认，均返回 `409 STALE_PLAN_VERSION`。最后一人确认后锁定，阶段仍为 `confirming`，等发起人开始行程。
 
 请求（丁提交）：
 
@@ -226,15 +244,137 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 }
 ```
 
+### 2.7 发布候选
+
+`POST /rooms/r-demo/candidates/publish`。仅发起人可在 `collecting` 阶段、已入房和已提交均为 4/4 时发布。本操作提交从快照读取的收集轮次和偏好修订号。
+
+```json
+{ "collection_round": 1, "preference_revision": 4 }
+```
+
+服务读取四份最新的完整个人偏好，按每位成员的实际费用和约束调用 B 的规划与检测。规划输入包含房间日期和时区、四份按成员 ID 标识的归一化表单及数据和规划版本，房间汇总字段供页面展示。计算结束后，服务在写入事务中核对收集轮次、阶段、偏好修订和输入所用数据及算法版本，输入失效时返回 `409 STALE_PLANNING_INPUT`。当前仍有同轮次、同修订的活动批次时，并发发布或重试返回该批次的当前快照。
+
+成功返回 `200 OK` 和更新后的快照，进入 `candidates`。批次内容固定，已发布的候选和评分可在 `candidates`、`confirming` 期间持续读取。可行组合不足时保留实际数量、可取得的规则结果和 `summary_message`。零可行候选时 `voting.status` 为 `unavailable`、`counts` 为 `{}`，发起人可返回收集；规划器暂时失败时返回 `503 PLANNING_UNAVAILABLE`，保留当前收集状态。待接入独立规划入口时，联调可用固定模拟候选和当前检测器复检，候选注明来源和模拟属性。
+
+每项候选保留 `candidate_id`、`display_name`、`window`、`cost_per_member`、`nodes` 和第 4 节的 `rule_result`。`window` 使用已有 `{start, end}` 格式，`nodes` 沿用样例节点结构。第三周补充以下字段。缺成本时在 `incomplete` 候选上将缺失成员的费用设为 `null`，缺时间窗时 `window` 为 `null`，保留检测缺项供客户端指引。
+
+| 字段 | 类型与语义 |
+| --- | --- |
+| `source` | 候选的主要事实来源，含 `type`、`note`、`retrieved_at`、`license`、`is_mock`。节点可用同结构补充来源。记录日期用带偏移 ISO 8601。未取得时间或许可时对应字段为 `null`。 |
+| `team_cost` | 四人承担额的总和，单位为人民币整数分。有成员费用未知时为 `null`。 |
+| `score` | 可行候选必须返回 `group_score`、`min_member_score` 和按成员 ID 编排的 `members`。每人含 `coverage`、`matched_tags`、`unmatched_tags`、`used_neutral_score`。不可行或缺项候选用 `null`。 |
+
+覆盖分是本人命中兴趣的权重除以有效兴趣总权重，无有效兴趣用 `0.5` 并标记 `used_neutral_score: true`。群体分为四人等权平均，最低成员分为四人最低值。分数范围为 `0` 到 `1`。协议对外公布的分数按四舍五入保留至多六位小数。候选按公布的群体分降序、公布的最低成员分降序、整程分钟数升序、团队总费用升序、候选 ID 字符串升序排列。未通过的候选随后按 ID 升序返回。候选解释只展示核准的命中和未命中项，完整个人表单保留在服务端。
+
+### 2.8 投票与改投
+
+`PUT /rooms/r-demo/votes/me`。服务用 Bearer 凭证识别投票人。每名成员每批次保留一张当前票。`candidates` 阶段只接受当前批次的 `feasible` 候选。改投替换原票。重复提交当前票返回当前快照且保持计数，在选定冻结后仍可读取这份成功结果。冻结后请求改到另一候选返回 `409 INVALID_PHASE`。同一成员的 App 等待本次请求结果或刷新后再提交下一次改投。
+
+```json
+{ "candidate_batch_id": "b01", "candidate_id": "c02" }
+```
+
+成功返回 `200 OK` 和当前快照。四人投满后，推荐取票数最高者。同票以本批已公布的 `score.group_score` 降序排列，再按候选 ID 升序取首项。推荐只读，实际选择以 `selected_plan` 为准。最后一票与选定、改投与选定在事务内重查阶段和票数。
+
+### 2.9 返回收集
+
+`POST /rooms/r-demo/reopen`。发起人从 `candidates` 或 `confirming` 返回 `collecting`，提交要结束的当前批次。
+
+```json
+{ "candidate_batch_id": "b01" }
+```
+
+成功返回 `200 OK` 和更新后的快照。`collection_round` 加 `1`。四份提交、成员身份及偏好修订号保留。`candidate_batch`、`voting`、`selected_plan`、`locked_plan` 和 `confirmation_progress` 均为 `null`，`candidates` 为 `[]`。旧批次、投票和确认在服务端留历史。重试刚结束的批次且房间仍在本轮 `collecting` 时，返回当前快照且轮次保持原值。后续发布的批次使用新 ID，收到旧批次投票、选定或返回收集请求时返回 `409 STALE_CANDIDATE_BATCH`。
+
+### 2.10 四人联调示例
+
+以下使用固定样例 1.1 的 `r-demo`。四名成员各带自己的凭证，按第 2.3 节首次提交后，`preference_revision` 为 `4`。发起人按第 2.7 节发布。以下为 `GET` 返回的新增字段摘录，假定四人已投完，`m01` 和 `m02` 投 `c02`，`m03` 和 `m04` 投 `c03`，`c02` 群体分较高。
+
+```json
+{
+  "collection_round": 1,
+  "preference_revision": 4,
+  "candidate_batch": {
+    "candidate_batch_id": "b01",
+    "preference_revision": 4,
+    "input_hash": "example-input-hash",
+    "dataset_version": "demo-1.1",
+    "planner_version": "simulated-pool-1",
+    "feasible_count": 2,
+    "summary_message": "当前只有 2 个可行候选，摄影体验方案超过一位成员的预算。"
+  },
+  "voting": {
+    "status": "open",
+    "voted_count": 4,
+    "required_count": 4,
+    "counts": { "c02": 2, "c03": 2 },
+    "my_candidate_id": "c02",
+    "recommended_candidate_id": "c02"
+  },
+  "selected_plan": null,
+  "locked_plan": null,
+  "confirmation_progress": null
+}
+```
+
+同一快照中 `candidates` 数组里的 `c02` 如下。节点、费用和六字段检测结果对应样例 1.1，兴趣评分和来源许可用于说明第三周联调数据的格式。
+
+```json
+{
+  "candidate_id": "c02",
+  "display_name": "广场与展览",
+  "window": { "start": "2026-11-21T13:30:00+08:00", "end": "2026-11-21T17:00:00+08:00" },
+  "cost_per_member": { "m01": 6400, "m02": 6400, "m03": 6400, "m04": 6400 },
+  "team_cost": 25600,
+  "nodes": [
+    { "node_id": "c02-n01", "start": "2026-11-21T13:30:00+08:00", "end": "2026-11-21T14:00:00+08:00", "kind": "transit", "transport": "metro" },
+    { "node_id": "c02-n02", "start": "2026-11-21T14:00:00+08:00", "end": "2026-11-21T15:00:00+08:00", "kind": "activity", "place_tag": "plaza", "indoor": false },
+    { "node_id": "c02-n03", "start": "2026-11-21T15:00:00+08:00", "end": "2026-11-21T16:30:00+08:00", "kind": "activity", "place_tag": "gallery", "indoor": true },
+    { "node_id": "c02-n04", "start": "2026-11-21T16:30:00+08:00", "end": "2026-11-21T17:00:00+08:00", "kind": "transit", "transport": "metro" }
+  ],
+  "source": {
+    "type": "simulated",
+    "note": "团队固定演示样例 1.1",
+    "retrieved_at": "2026-11-14T00:00:00+08:00",
+    "license": null,
+    "is_mock": true
+  },
+  "score": {
+    "group_score": 0.5,
+    "min_member_score": 0,
+    "members": {
+      "m01": { "coverage": 0, "matched_tags": [], "unmatched_tags": ["photo"], "used_neutral_score": false },
+      "m02": { "coverage": 1, "matched_tags": ["outdoor"], "unmatched_tags": [], "used_neutral_score": false },
+      "m03": { "coverage": 1, "matched_tags": ["exhibition"], "unmatched_tags": [], "used_neutral_score": false },
+      "m04": { "coverage": 0, "matched_tags": [], "unmatched_tags": ["craft"], "used_neutral_score": false }
+    }
+  },
+  "rule_result": {
+    "candidate_id": "c02",
+    "fixture_version": "1.1",
+    "input_fingerprint": "0c83fee6",
+    "status": "feasible",
+    "reasons": [],
+    "missing_fields": []
+  }
+}
+```
+
+| 动作 | 验收结果 |
+| --- | --- |
+| `m01` 重试投 `c02`，再在选定前改投 `c03` | 重试仍为 `2:2`，改投后为 `1:3` 且仍有四人投票。 |
+| `m01` 按第 2.5 节选 `c02`，四人按第 2.6 节确认 `c02/v1` | 可选票数较低的可行候选，选定后票冻结、确认从 0/4 起算。第四次确认后四端读到相同 `locked_plan`。 |
+| `m01` 以 `expected_plan_version: "v1"` 改选 `c03` | 获得 `v2` 且确认清零。旧 `c02/v1` 确认返回 `STALE_PLAN_VERSION`。 |
+| `m01` 返回收集，`m02` 实际修改预算，再发布 | 收集轮次为 `2`、偏好修订为 `5`，新批次从零票开始。旧轮次发布返回 `STALE_PLANNING_INPUT`，旧 `b01` 票返回 `STALE_CANDIDATE_BATCH`，下次选定从 `v3` 起。 |
+| 重启同一服务后用原凭证刷新 | 当前批次、票、计划版本和确认状态保持，旧请求仍按同一规则判定。 |
+
 ## 3. 预留流程与变更接口
 
-发布候选、开始行程和补填由发起人操作，作为候选联调的配套路由。成功时均返回更新后的房间快照。
+开始行程和降雨变更是锁定之后的预留流程。开始行程成功时返回更新后的房间快照。第三周从发布到锁定的路径见第 2 节。
 
 | 方法与路径（省略基址） | 请求体 | 条件和结果 |
 | --- | --- | --- |
-| `POST /rooms/{room_id}/candidates/publish` | `{}` | `collecting` 且已入房、已提交均为 4/4；用最新提交检测同批候选，再进入 `candidates`。 |
 | `POST /rooms/{room_id}/start` | `{"candidate_id":"c02","version":"v1"}` | 该版须已有 4/4 确认且锁定；进入 `executing`。 |
-| `POST /rooms/{room_id}/reopen` | `{}` | `candidates` 或 `confirming` 可退回 `collecting`；保留表单，旧候选结果和确认作废。 |
 
 变更由发起人在 `executing` 发起。预览基于当前正在执行的版本，先找降雨窗内有正时长重叠的户外活动节点，再用 B 的检测器检查替换后的整条行程。固定演示由服务端从样例取替代，客户端只提交雨情。可行时生成唯一活动预览并进入 `change_pending`，原行程继续有效；先确认或取消当前预览，才能做下一次预览。无影响、无替代或替代检测未通过时，返回影响信息，`can_apply: false`、`preview_id: null`，继续执行原版本。预览结果的 `replacement` 无可选替代时为 `null`；无检测结果时 `rule_result` 为 `null`。
 
@@ -413,7 +553,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 | --- | --- |
 | 提交表单缺项或格式非法 | `422 INVALID_INPUT`，保留上一次有效提交，用 `details.fields` 定位并补填。 |
 | 读取候选检测结果为 `incomplete` | 快照成功返回 200，候选带上述完整 `rule_result`，不允许进入最终确认。 |
-| 选择 `incomplete` 或 `infeasible` 候选 | `409 CANDIDATE_NOT_FEASIBLE`，展示缺项或硬冲突，由发起人返回填报或改选。 |
+| 投票或选定 `incomplete` 或 `infeasible` 候选 | `409 CANDIDATE_NOT_FEASIBLE`，展示缺项或硬冲突，由发起人返回填报或改选。 |
 
 `R-TIME-01` 对越过首尾边界的时间可附 `actual` 和 `threshold`。候选跨过共同窗中间的空档时，这两个字段可能缺省，客户端仍须展示规则原因。当前检测器共有 7 个输出规则 ID，同一成员的可用窗合并发生在求交前。替代行程节点缺 `start` 时，`detect_trip` 在 `main@0fb9a23` 已复验返回 `incomplete` 和结构化缺项，详见[验收记录](week1-demo.md)。
 
@@ -429,11 +569,15 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 | 403 | `FORBIDDEN` | 凭证属于其他房间，或成员没有该动作权限；提示由正确成员或发起人操作。 |
 | 404 | `ROOM_NOT_FOUND` / `INVITE_NOT_FOUND` / `CANDIDATE_NOT_FOUND` | 房间、邀请码或候选不存在；检查邀请码或刷新房间。 |
 | 409 | `ROOM_FULL` / `INVALID_PHASE` / `MEMBERS_PENDING` / `CONFIRMATIONS_PENDING` | 提示实际阶段、人数或缺少确认，刷新进度。 |
-| 409 | `CANDIDATE_NOT_FEASIBLE` | 展示检测详情，换方案或请发起人退回补填。 |
+| 409 | `CANDIDATE_NOT_FEASIBLE` | `details.rule_result` 带完整检测结果，按原因提示换方案或请发起人退回补填。 |
+| 409 | `VOTES_PENDING` | 选定时票数未达 4/4。`details` 带 `voted_count` 和 `required_count`，刷新投票进度。 |
+| 409 | `STALE_PLANNING_INPUT` | 规划输入在请求前或计算期间更新。`details` 带 `requested` 和 `current`，两者各含 `collection_round` 和 `preference_revision`。若两者相同，表示数据或算法在计算期间更新。刷新后按当前资料发布。 |
+| 409 | `STALE_CANDIDATE_BATCH` | 批次已过期。`details` 带 `requested_candidate_batch_id` 和 `current_candidate_batch_id`，当前无批次时后者为 `null`。刷新后查看新批次。 |
 | 409 | `STALE_PLAN_VERSION` / `PREVIEW_INACTIVE` | 刷新当前版本，重新阅读并确认；变更需重新预览。 |
 | 409 | `IDEMPOTENCY_CONFLICT` | 原幂等键与不同请求冲突；确认建立新操作后使用新键。 |
 | 422 | `INVALID_INPUT` | 使用 `details.fields` 中的 `field` 和 `message` 定位表单错误，修正后可重试。例如 `{"fields":[{"field":"allowed_transport","message":"请至少选择一种可接受的交通方式。"}]}`。 |
 | 503 | `STORAGE_BUSY` | 参考 `Retry-After` 稍后重试，保留当前表单及建房或加入的原请求键。 |
+| 503 | `PLANNING_UNAVAILABLE` | 规划器暂时不可用。保留已提交资料，刷新后可重新发布。 |
 
 保存个人偏好时，`allowed_transport: []` 和缺失 `budget_basis` 均返回 `422 INVALID_INPUT`。嵌套字段用点分路径，例如 `available_windows.0.end`。两项错误同时发生的示例如下。
 
@@ -473,4 +617,8 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 }
 ```
 
+选定时使用 `STALE_PLAN_VERSION` 的同一结构。`requested` 中的 `candidate_id` 为拟选候选，`version` 来自 `expected_plan_version`，初选为 `null`。房间当前无选定计划时 `details.current` 为 `null`。
+
 网络中断或 5xx 时保留本地表单，显示重试。建房、加入携原键重试；个人偏好可按原内容重发；版本敏感操作先刷新房间再决定是否重发。第二周最小验收：四台手机各持一份独立成员凭证，重试加入不会占用新名额，四人各提交后都能看到相同的 4/4 和汇总，成员重新提交时计数仍为 4/4，越权请求被拒绝。
+
+第三周写入先核对凭证、房间与角色，再检查批次或计划版本的新鲜度，以及阶段、候选归属、可行性和人数门槛。已完成的同一操作按各路由的重试语义返回当前结果。投票、选定、确认和返回收集在写入事务内重查条件后提交，任一步失败保留原有效状态。第四位成员的确认和设置 `locked_plan` 一起提交。SQLite 重启后恢复原身份、表单、批次、票、递增版本和历史。
