@@ -11,6 +11,7 @@
 - [第二周共享房间服务启动与联调](docs/week2-backend-run.md)
 - [第二周 Android 客户端与安装包](docs/week2-android.md)
 - [数据说明](research/README.md)
+- [D 组 POI、交通与质检报告](reports/week2-data-quality.md)
 
 ## 获取项目
 
