@@ -103,6 +103,7 @@ class RoomsApiTests(unittest.TestCase):
                 "member_id": member["member"]["member_id"],
                 "submission_status": "submitted",
                 "submission_progress": progress,
+                "preference_revision": count,
             })
             snapshot = self.snapshot(members[count % 4])
             self.assertEqual(snapshot["submission_progress"], progress)

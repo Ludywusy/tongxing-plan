@@ -1,4 +1,4 @@
-"""首批四个接口的请求校验和公开响应。"""
+"""共享房间接口的请求校验和公开响应。"""
 
 from datetime import date
 from typing import Annotated, Literal
@@ -13,6 +13,8 @@ from core.transport_codes import CANONICAL, normalize_transports
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 NonNegativeInt = Annotated[int, Field(ge=0)]
 RoomRole = Literal["organizer", "member"]
+RoomPhase = Literal["collecting", "candidates", "confirming"]
+PlanVersion = Annotated[str, StringConstraints(pattern=r"^v[1-9][0-9]*$")]
 Declaration = Literal["must", "prefer", "none", "unsure"]
 
 
@@ -110,6 +112,28 @@ class Member(BaseModel):
     role: RoomRole
 
 
+class PublishCandidatesRequest(RequestModel):
+    collection_round: Annotated[int, Field(ge=1)]
+    preference_revision: NonNegativeInt
+
+
+class BatchRequest(RequestModel):
+    candidate_batch_id: NonBlank
+
+
+class VoteRequest(BatchRequest):
+    candidate_id: NonBlank
+
+
+class SelectionRequest(VoteRequest):
+    expected_plan_version: PlanVersion | None
+
+
+class ConfirmationRequest(RequestModel):
+    candidate_id: NonBlank
+    version: PlanVersion
+
+
 class Membership(BaseModel):
     room_id: str
     phase: Literal["collecting"]
@@ -132,6 +156,7 @@ class SavedPreferences(BaseModel):
     member_id: str
     submission_status: Literal["submitted"]
     submission_progress: SubmissionProgress
+    preference_revision: int
 
 
 class SnapshotMember(Member):
@@ -144,23 +169,69 @@ class RoomSummary(BaseModel):
     min_budget_cap: int
 
 
+class PlanReference(BaseModel):
+    candidate_id: str
+    version: PlanVersion
+
+
+class ConfirmationProgress(BaseModel):
+    mode: Literal["member_confirmation"]
+    confirmed_member_ids: list[str]
+    required_count: int
+
+
+class SelectionResult(BaseModel):
+    room_id: str
+    phase: Literal["confirming"]
+    selected_plan: PlanReference
+    locked_plan: PlanReference | None
+    confirmation_progress: ConfirmationProgress
+
+
+class ConfirmationResult(SelectionResult):
+    accepted_new: bool
+
+
+class CandidateBatch(BaseModel):
+    candidate_batch_id: str
+    preference_revision: int
+    input_hash: str
+    dataset_version: str
+    planner_version: str
+    feasible_count: int
+    summary_message: str | None
+
+
+class VotingProgress(BaseModel):
+    status: Literal["open", "frozen", "unavailable"]
+    voted_count: int
+    required_count: int
+    counts: dict[str, int]
+    my_candidate_id: str | None
+    recommended_candidate_id: str | None
+
+
 class RoomSnapshot(BaseModel):
     room_id: str
     room_name: str
     trip_date: str
     timezone: str
-    phase: Literal["collecting"]
+    phase: RoomPhase
     capacity: int
     organizer_member_id: str
     viewer_member_id: str
     members: list[SnapshotMember]
     submission_progress: SubmissionProgress
     summary: RoomSummary | None
+    collection_round: int
+    preference_revision: int
+    candidate_batch: CandidateBatch | None
+    voting: VotingProgress | None
     candidates: list[dict] = Field(default_factory=list)
-    selected_plan: None = None
-    locked_plan: None = None
+    selected_plan: PlanReference | None = None
+    locked_plan: PlanReference | None = None
     active_plan: None = None
-    confirmation_progress: None = None
+    confirmation_progress: ConfirmationProgress | None = None
     pending_change: None = None
 
 

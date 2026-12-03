@@ -1,6 +1,6 @@
 # 《同行计划》FastAPI 接口契约 v0.1
 
-本契约供 Flutter Android、FastAPI 服务和 B 的 Python 规划器及检测器对接。第二周已实现建房、加入、个人偏好和房间快照。第三周契约覆盖候选发布、投票、选定、同版本确认和返回收集，供 A/B/C 联调评审，路由状态见第 2 节。服务启动和 SQLite 配置见[后端运行说明](week2-backend-run.md)。
+本契约供 Flutter Android、FastAPI 服务和 B 的 Python 规划器及检测器对接。第二周提供建房、加入、个人偏好和房间快照。第三周新增候选发布、投票、选定、同版本确认和返回收集。服务启动和 SQLite 配置见[后端运行说明](week2-backend-run.md)。
 
 第 4 节保留共享样例 1.1 的历史检测结果。Android 已归档 1.1 固定回归和 1.2 离线扩展，版本与哈希见[构建记录](week2-android-evidence.md)。第 2 节的第三周示例使用同一组房间、成员和候选 ID，供实现和测试核对。
 
@@ -20,11 +20,11 @@
 | 加入 | `POST /rooms/join` | 持有效邀请码的设备 | 已实现 |
 | 保存个人偏好 | `PUT /rooms/{room_id}/preferences/me` | 房间成员本人 | 已实现 |
 | 读取房间快照 | `GET /rooms/{room_id}` | 房间成员 | 已实现 |
-| 发布候选 | `POST /rooms/{room_id}/candidates/publish` | 发起人 | 第三周契约，待实现 |
-| 投票或改投 | `PUT /rooms/{room_id}/votes/me` | 房间成员本人 | 第三周契约，待实现 |
-| 选择候选 | `POST /rooms/{room_id}/selection` | 发起人 | 第三周契约，待实现 |
-| 确认同一版本 | `POST /rooms/{room_id}/confirmations` | 房间成员本人 | 第三周契约，待实现 |
-| 返回收集 | `POST /rooms/{room_id}/reopen` | 发起人 | 第三周契约，待实现 |
+| 发布候选 | `POST /rooms/{room_id}/candidates/publish` | 发起人 | 已实现，使用模拟路线 |
+| 投票或改投 | `PUT /rooms/{room_id}/votes/me` | 房间成员本人 | 已实现 |
+| 选择候选 | `POST /rooms/{room_id}/selection` | 发起人 | 已实现 |
+| 确认同一版本 | `POST /rooms/{room_id}/confirmations` | 房间成员本人 | 已实现 |
+| 返回收集 | `POST /rooms/{room_id}/reopen` | 发起人 | 已实现 |
 
 ### 2.1 建房
 
@@ -287,6 +287,8 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 成功返回 `200 OK` 和更新后的快照。`collection_round` 加 `1`。四份提交、成员身份及偏好修订号保留。`candidate_batch`、`voting`、`selected_plan`、`locked_plan` 和 `confirmation_progress` 均为 `null`，`candidates` 为 `[]`。旧批次、投票和确认在服务端留历史。重试刚结束的批次且房间仍在本轮 `collecting` 时，返回当前快照且轮次保持原值。后续发布的批次使用新 ID，收到旧批次投票、选定或返回收集请求时返回 `409 STALE_CANDIDATE_BATCH`。
 
 ### 2.10 四人联调示例
+
+实际服务联调使用 D 的 `lzu-poi-1.0.0` 数据包。房间日期选择 `2026-12-05`，四人可用时间均覆盖北京时间 13:30–17:00，个人预算至少 8000 分，并接受地铁、公交、打车、步行和自行车。按下方流程使用实际快照返回的路线 ID `r01`、`r02` 或 `r03`。模拟耗时与金额仅适用于数据包指定时窗，其他日期发布时会返回空候选和说明。[演示路线](../data/demo_routes.json) · [数据质检](../reports/week3-data-quality.md)
 
 以下使用固定样例 1.1 的 `r-demo`。四名成员各带自己的凭证，按第 2.3 节首次提交后，`preference_revision` 为 `4`。发起人按第 2.7 节发布。以下为 `GET` 返回的新增字段摘录，假定四人已投完，`m01` 和 `m02` 投 `c02`，`m03` 和 `m04` 投 `c03`，`c02` 群体分较高。
 
