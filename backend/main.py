@@ -13,8 +13,9 @@ from pydantic import StringConstraints
 from starlette.exceptions import HTTPException
 
 from backend.models import (
-    CreateRoomRequest, CreatedRoom, ErrorResponse, JoinRoomRequest, Membership,
-    PreferencesRequest, RoomSnapshot, SavedPreferences,
+    BatchRequest, ConfirmationRequest, ConfirmationResult, CreateRoomRequest, CreatedRoom, ErrorResponse,
+    JoinRoomRequest, Membership, PreferencesRequest, PublishCandidatesRequest, RoomSnapshot, SavedPreferences,
+    SelectionRequest, SelectionResult, VoteRequest,
 )
 from backend.rules_adapter import project_members, summarize_preferences
 from backend.storage import RoomStore, StorageError
@@ -40,6 +41,10 @@ def require_member_token(
 
 def get_store(request: Request) -> RoomStore:
     return request.app.state.room_store
+
+
+MemberToken = Annotated[str, Depends(require_member_token)]
+Store = Annotated[RoomStore, Depends(get_store)]
 
 
 def error_response(status: int, code: str, message: str, details: dict | None = None) -> JSONResponse:
@@ -106,6 +111,14 @@ def public_snapshot(state: dict) -> dict:
         "submission_progress": {"submitted_count": len(submitted), "required_count": state["capacity"]},
         "summary": (summarize_preferences(submitted, state["timezone"])
                     if len(submitted) == state["capacity"] else None),
+        "collection_round": state["collection_round"],
+        "preference_revision": state["preference_revision"],
+        "candidate_batch": state["candidate_batch"],
+        "candidates": state["candidates"],
+        "voting": state["voting"],
+        "selected_plan": state["selected_plan"],
+        "locked_plan": state["locked_plan"],
+        "confirmation_progress": state["confirmation_progress"],
     }
 
 
@@ -154,15 +167,32 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         return store.join_room(payload.model_dump(mode="json"), key)
 
     @application.put(f"{API_PREFIX}/rooms/{{room_id}}/preferences/me", response_model=SavedPreferences)
-    def save_preferences(room_id: str, payload: PreferencesRequest,
-                         token: Annotated[str, Depends(require_member_token)],
-                         store: Annotated[RoomStore, Depends(get_store)]) -> dict:
-        return store.save_preferences(room_id, token, payload.model_dump(mode="json", exclude_unset=True))
+    def save_preferences(room_id: str, payload: PreferencesRequest, token: MemberToken, store: Store) -> dict:
+        return store.save_preferences(room_id, token, payload.model_dump(mode="json"))
 
     @application.get(f"{API_PREFIX}/rooms/{{room_id}}", response_model=RoomSnapshot)
-    def get_snapshot(room_id: str, token: Annotated[str, Depends(require_member_token)],
-                     store: Annotated[RoomStore, Depends(get_store)]) -> dict:
+    def get_snapshot(room_id: str, token: MemberToken, store: Store) -> dict:
         return public_snapshot(store.get_snapshot(room_id, token))
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/candidates/publish", response_model=RoomSnapshot)
+    def publish_candidates(room_id: str, payload: PublishCandidatesRequest, token: MemberToken, store: Store) -> dict:
+        return public_snapshot(store.publish_candidates(room_id, token, payload.model_dump()))
+
+    @application.put(f"{API_PREFIX}/rooms/{{room_id}}/votes/me", response_model=RoomSnapshot)
+    def vote(room_id: str, payload: VoteRequest, token: MemberToken, store: Store) -> dict:
+        return public_snapshot(store.vote(room_id, token, payload.candidate_batch_id, payload.candidate_id))
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/selection", response_model=SelectionResult)
+    def select(room_id: str, payload: SelectionRequest, token: MemberToken, store: Store) -> dict:
+        return store.select(room_id, token, payload.candidate_batch_id, payload.candidate_id, payload.expected_plan_version)
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/confirmations", response_model=ConfirmationResult)
+    def confirm(room_id: str, payload: ConfirmationRequest, token: MemberToken, store: Store) -> dict:
+        return store.confirm(room_id, token, payload.model_dump())
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/reopen", response_model=RoomSnapshot)
+    def reopen(room_id: str, payload: BatchRequest, token: MemberToken, store: Store) -> dict:
+        return public_snapshot(store.reopen(room_id, token, payload.candidate_batch_id))
 
     return application
 

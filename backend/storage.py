@@ -1,4 +1,4 @@
-"""保存共享房间、成员偏好和可安全重试的请求结果。"""
+"""保存房间、候选批次、选票和各版本的成员确认。"""
 
 from __future__ import annotations
 
@@ -8,10 +8,13 @@ import secrets
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
 from algorithm.conflict_detector import REQUIRED_MEMBER_IDS
+from backend.models import PreferencesRequest
+from backend.rules_adapter import PlanningUnavailable, generate_candidates, load_candidate_pool, project_members
 
 _CAPACITY = len(REQUIRED_MEMBER_IDS)
 _ORGANIZER = REQUIRED_MEMBER_IDS[0]
@@ -46,7 +49,52 @@ _SCHEMA = (
         PRIMARY KEY (operation, key_hash)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS candidate_batches (
+        batch_id TEXT PRIMARY KEY NOT NULL,
+        room_id TEXT NOT NULL REFERENCES rooms (room_id),
+        collection_round INTEGER NOT NULL,
+        preference_revision INTEGER NOT NULL,
+        input_hash TEXT NOT NULL,
+        dataset_version TEXT NOT NULL,
+        planner_version TEXT NOT NULL,
+        candidates TEXT NOT NULL,
+        summary_message TEXT,
+        UNIQUE (room_id, collection_round)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS votes (
+        batch_id TEXT NOT NULL REFERENCES candidate_batches (batch_id),
+        member_id TEXT NOT NULL,
+        candidate_id TEXT NOT NULL,
+        PRIMARY KEY (batch_id, member_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS plans (
+        room_id TEXT NOT NULL REFERENCES rooms (room_id),
+        plan_number INTEGER NOT NULL,
+        batch_id TEXT NOT NULL REFERENCES candidate_batches (batch_id),
+        candidate_id TEXT NOT NULL,
+        PRIMARY KEY (room_id, plan_number)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS confirmations (
+        room_id TEXT NOT NULL,
+        plan_number INTEGER NOT NULL,
+        member_id TEXT NOT NULL,
+        confirmed_at TEXT NOT NULL,
+        PRIMARY KEY (room_id, plan_number, member_id),
+        FOREIGN KEY (room_id, plan_number) REFERENCES plans (room_id, plan_number)
+    )
+    """,
 )
+_ROOM_MIGRATION = {
+    "collection_round": 1,
+    "preference_revision": 0,
+}
 
 
 class StorageError(Exception):
@@ -89,6 +137,10 @@ class RoomStore:
         with self._transaction(write=True) as connection:
             for statement in _SCHEMA:
                 connection.execute(statement)
+            existing_columns = {row["name"] for row in connection.execute("PRAGMA table_info(rooms)")}
+            for column, initial in _ROOM_MIGRATION.items():
+                if column not in existing_columns:
+                    connection.execute(f"ALTER TABLE rooms ADD COLUMN {column} INTEGER NOT NULL DEFAULT {initial}")
 
     @contextmanager
     def _transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
@@ -165,7 +217,10 @@ class RoomStore:
         if member is None:
             raise StorageError(401, "MEMBER_TOKEN_INVALID", "成员凭证无效，请重新确认本机身份。")
         room = connection.execute(
-            "SELECT room_id, room_name, trip_date, timezone, phase FROM rooms WHERE room_id = ?",
+            """
+            SELECT room_id, room_name, trip_date, timezone, phase, collection_round, preference_revision
+            FROM rooms WHERE room_id = ?
+            """,
             (room_id,),
         ).fetchone()
         if room is None:
@@ -249,13 +304,26 @@ class RoomStore:
             return response
 
     def save_preferences(self, room_id: str, token: str, payload: dict) -> dict:
+        preferences = _canonical_json(PreferencesRequest.model_validate(payload).model_dump(mode="json"))
         with self._transaction(write=True) as connection:
             room, member_id = self._authorize(connection, room_id, token)
             self._require_collecting(room)
-            connection.execute(
-                "UPDATE members SET preferences = ? WHERE room_id = ? AND member_id = ?",
-                (_canonical_json(payload), room_id, member_id),
-            )
+            prior = connection.execute(
+                "SELECT preferences FROM members WHERE room_id = ? AND member_id = ?",
+                (room_id, member_id),
+            ).fetchone()["preferences"]
+            revision = room["preference_revision"]
+            if prior is not None:
+                prior = _canonical_json(PreferencesRequest.model_validate_json(prior).model_dump(mode="json"))
+            if preferences != prior:
+                revision += 1
+                connection.execute(
+                    "UPDATE members SET preferences = ? WHERE room_id = ? AND member_id = ?",
+                    (preferences, room_id, member_id),
+                )
+                connection.execute(
+                    "UPDATE rooms SET preference_revision = ? WHERE room_id = ?", (revision, room_id)
+                )
             count = connection.execute(
                 "SELECT COUNT(*) FROM members WHERE room_id = ? AND preferences IS NOT NULL",
                 (room_id,),
@@ -265,29 +333,306 @@ class RoomStore:
                 "member_id": member_id,
                 "submission_status": "submitted",
                 "submission_progress": {"submitted_count": count, "required_count": _CAPACITY},
+                "preference_revision": revision,
             }
 
     def get_snapshot(self, room_id: str, token: str) -> dict:
         with self._transaction() as connection:
             room, member_id = self._authorize(connection, room_id, token)
-            rows = connection.execute(
-                """
-                SELECT member_id, display_name, preferences FROM members
-                WHERE room_id = ? ORDER BY member_id
-                """,
-                (room_id,),
-            )
-            members = [
-                {
-                    **_member(row["member_id"], row["display_name"]),
-                    "preferences": json.loads(row["preferences"]) if row["preferences"] is not None else None,
-                }
-                for row in rows
-            ]
-            return {
-                **dict(room),
-                "capacity": _CAPACITY,
-                "organizer_member_id": _ORGANIZER,
-                "viewer_member_id": member_id,
-                "members": members,
+            return self._snapshot(connection, room, member_id)
+
+    @staticmethod
+    def _roster(connection: sqlite3.Connection, room_id: str) -> list[dict]:
+        rows = connection.execute(
+            "SELECT member_id, display_name, preferences FROM members WHERE room_id = ? ORDER BY member_id",
+            (room_id,),
+        )
+        return [
+            {
+                **_member(row["member_id"], row["display_name"]),
+                "preferences": json.loads(row["preferences"]) if row["preferences"] is not None else None,
             }
+            for row in rows
+        ]
+
+    @staticmethod
+    def _batch(connection: sqlite3.Connection, room: sqlite3.Row) -> sqlite3.Row | None:
+        return connection.execute(
+            "SELECT * FROM candidate_batches WHERE room_id = ? AND collection_round = ?",
+            (room["room_id"], room["collection_round"]),
+        ).fetchone()
+
+    @staticmethod
+    def _require_organizer(member_id: str) -> None:
+        if member_id != _ORGANIZER:
+            raise StorageError(403, "FORBIDDEN", "这个操作需要发起人执行。")
+
+    @staticmethod
+    def _require_batch(batch: sqlite3.Row | None, requested: str) -> sqlite3.Row:
+        current = batch["batch_id"] if batch is not None else None
+        if batch is None or requested != current:
+            raise StorageError(
+                409, "STALE_CANDIDATE_BATCH", "候选批次已更新，请刷新房间。",
+                {"requested_candidate_batch_id": requested, "current_candidate_batch_id": current},
+            )
+        return batch
+
+    @staticmethod
+    def _require_candidate(candidates: list[dict], candidate_id: str) -> None:
+        candidate = next((item for item in candidates if item["candidate_id"] == candidate_id), None)
+        if candidate is None:
+            raise StorageError(404, "CANDIDATE_NOT_FOUND", "当前批次中找不到该候选。")
+        result = candidate["rule_result"]
+        if result["status"] != "feasible":
+            raise StorageError(409, "CANDIDATE_NOT_FEASIBLE", "该候选未通过约束校验。", {"rule_result": result})
+
+    @staticmethod
+    def _votes(connection: sqlite3.Connection, batch: sqlite3.Row) -> dict[str, str]:
+        return {
+            row["member_id"]: row["candidate_id"]
+            for row in connection.execute(
+                "SELECT member_id, candidate_id FROM votes WHERE batch_id = ?", (batch["batch_id"],)
+            )
+        }
+
+    @staticmethod
+    def _plan(connection: sqlite3.Connection, batch: sqlite3.Row | None) -> dict | None:
+        if batch is None:
+            return None
+        row = connection.execute(
+            """
+            SELECT plan_number, candidate_id FROM plans WHERE room_id = ? AND batch_id = ?
+            ORDER BY plan_number DESC LIMIT 1
+            """,
+            (batch["room_id"], batch["batch_id"]),
+        ).fetchone()
+        if row is None:
+            return None
+        return {"candidate_id": row["candidate_id"], "version": f"v{row['plan_number']}"}
+
+    @staticmethod
+    def _plan_state(connection: sqlite3.Connection, room_id: str, plan: dict | None) -> dict:
+        locked = progress = None
+        if plan is not None:
+            confirmed = [
+                row["member_id"] for row in connection.execute(
+                    "SELECT member_id FROM confirmations WHERE room_id = ? AND plan_number = ? ORDER BY member_id",
+                    (room_id, int(plan["version"][1:])),
+                )
+            ]
+            progress = {
+                "mode": "member_confirmation", "confirmed_member_ids": confirmed, "required_count": _CAPACITY,
+            }
+            # 读同一个事务内的确认记录，最后一个确认与锁定结果同时可见。
+            if len(confirmed) == _CAPACITY:
+                locked = plan
+        return {"selected_plan": plan, "locked_plan": locked, "confirmation_progress": progress}
+
+    def _snapshot(self, connection: sqlite3.Connection, room: sqlite3.Row, member_id: str) -> dict:
+        batch = self._batch(connection, room)
+        plan = self._plan(connection, batch)
+        candidates = []
+        metadata = voting = None
+        if batch is not None:
+            candidates = json.loads(batch["candidates"])
+            scores = {
+                item["candidate_id"]: item["score"]["group_score"]
+                for item in candidates if item["rule_result"]["status"] == "feasible"
+            }
+            votes = self._votes(connection, batch)
+            counts = dict.fromkeys(scores, 0)
+            for choice in votes.values():
+                counts[choice] += 1
+            recommendation = None
+            if len(votes) == _CAPACITY:
+                recommendation = min(counts, key=lambda candidate_id: (
+                    -counts[candidate_id], -scores[candidate_id], candidate_id,
+                ))
+            metadata = {
+                "candidate_batch_id": batch["batch_id"],
+                "preference_revision": batch["preference_revision"],
+                "input_hash": batch["input_hash"],
+                "dataset_version": batch["dataset_version"],
+                "planner_version": batch["planner_version"],
+                "feasible_count": len(scores),
+                "summary_message": batch["summary_message"],
+            }
+            voting = {
+                "status": "frozen" if plan else "open" if scores else "unavailable",
+                "voted_count": len(votes),
+                "required_count": _CAPACITY,
+                "counts": counts,
+                "my_candidate_id": votes.get(member_id),
+                "recommended_candidate_id": recommendation,
+            }
+        return {
+            **dict(room),
+            "capacity": _CAPACITY,
+            "organizer_member_id": _ORGANIZER,
+            "viewer_member_id": member_id,
+            "members": self._roster(connection, room["room_id"]),
+            "candidate_batch": metadata,
+            "candidates": candidates,
+            "voting": voting,
+            **self._plan_state(connection, room["room_id"], plan),
+        }
+
+    @staticmethod
+    def _planning_input(room: sqlite3.Row) -> dict[str, int]:
+        return {key: room[key] for key in ("collection_round", "preference_revision")}
+
+    @classmethod
+    def _require_planning_input(cls, room: sqlite3.Row, requested: dict, *, changed_pool: bool = False) -> None:
+        current = cls._planning_input(room)
+        if current != requested or changed_pool:
+            raise StorageError(
+                409, "STALE_PLANNING_INPUT", "规划输入已更新，请刷新房间后重新发布。",
+                {"requested": requested, "current": current},
+            )
+
+    def publish_candidates(self, room_id: str, token: str, requested: dict) -> dict:
+        with self._transaction() as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            self._require_organizer(member_id)
+            self._require_planning_input(room, requested)
+            if self._batch(connection, room) is not None:
+                return self._snapshot(connection, room, member_id)
+            self._require_collecting(room)
+            roster = self._roster(connection, room_id)
+            members = project_members(roster)
+            if len(members) != _CAPACITY:
+                raise StorageError(
+                    409, "MEMBERS_PENDING", "需要四名成员提交偏好后才能发布。",
+                    {"member_count": len(roster), "submitted_count": len(members), "required_count": _CAPACITY},
+                )
+            trip_date, time_zone = room["trip_date"], room["timezone"]
+
+        try:
+            pool = load_candidate_pool()
+            planning_input = {
+                "trip_date": trip_date, "timezone": time_zone, "members": members,
+                "dataset_version": pool.dataset_version, "planner_version": pool.planner_version,
+                "dataset_digest": pool.digest,
+            }
+            input_hash = _digest(_canonical_json(planning_input))
+            candidates, summary = generate_candidates(pool, trip_date, time_zone, members)
+        except PlanningUnavailable as exc:
+            raise StorageError(503, "PLANNING_UNAVAILABLE", "候选规划暂不可用，请稍后重试。") from exc
+
+        with self._transaction(write=True) as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            self._require_planning_input(room, requested)
+            if self._batch(connection, room) is not None:
+                return self._snapshot(connection, room, member_id)
+            self._require_collecting(room)
+            try:
+                changed_pool = load_candidate_pool().digest != pool.digest
+            except PlanningUnavailable as exc:
+                raise StorageError(503, "PLANNING_UNAVAILABLE", "候选规划暂不可用，请稍后重试。") from exc
+            self._require_planning_input(room, requested, changed_pool=changed_pool)
+            connection.execute(
+                """
+                INSERT INTO candidate_batches (
+                    batch_id, room_id, collection_round, preference_revision, input_hash,
+                    dataset_version, planner_version, candidates, summary_message
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (f"b-{uuid4().hex}", room_id, room["collection_round"], room["preference_revision"],
+                 input_hash, pool.dataset_version, pool.planner_version, _canonical_json(candidates), summary),
+            )
+            return self._transition(connection, room_id, token, "candidates")
+
+    def _transition(self, connection: sqlite3.Connection, room_id: str, token: str, phase: str) -> dict:
+        connection.execute("UPDATE rooms SET phase = ? WHERE room_id = ?", (phase, room_id))
+        room, member_id = self._authorize(connection, room_id, token)
+        return self._snapshot(connection, room, member_id)
+
+    def vote(self, room_id: str, token: str, batch_id: str, candidate_id: str) -> dict:
+        with self._transaction(write=True) as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            batch = self._require_batch(self._batch(connection, room), batch_id)
+            votes = self._votes(connection, batch)
+            if votes.get(member_id) == candidate_id:
+                return self._snapshot(connection, room, member_id)
+            if room["phase"] != "candidates":
+                raise StorageError(409, "INVALID_PHASE", "本轮投票已冻结。", {"phase": room["phase"]})
+            self._require_candidate(json.loads(batch["candidates"]), candidate_id)
+            connection.execute(
+                """
+                INSERT INTO votes (batch_id, member_id, candidate_id) VALUES (?, ?, ?)
+                ON CONFLICT (batch_id, member_id) DO UPDATE SET candidate_id = excluded.candidate_id
+                """,
+                (batch_id, member_id, candidate_id),
+            )
+            return self._snapshot(connection, room, member_id)
+
+    @staticmethod
+    def _stale_plan(requested: dict, current: dict | None) -> StorageError:
+        return StorageError(
+            409, "STALE_PLAN_VERSION", "计划已经更新，请刷新房间后查看当前版本。",
+            {"requested": requested, "current": current},
+        )
+
+    def select(
+        self, room_id: str, token: str, batch_id: str, candidate_id: str, expected_version: str | None,
+    ) -> dict:
+        with self._transaction(write=True) as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            self._require_organizer(member_id)
+            batch = self._require_batch(self._batch(connection, room), batch_id)
+            current = self._plan(connection, batch)
+            if current is not None and current["candidate_id"] == candidate_id:
+                return {"room_id": room_id, "phase": room["phase"], **self._plan_state(connection, room_id, current)}
+            if expected_version != (current["version"] if current is not None else None):
+                raise self._stale_plan({"candidate_id": candidate_id, "version": expected_version}, current)
+            self._require_candidate(json.loads(batch["candidates"]), candidate_id)
+            voted = len(self._votes(connection, batch))
+            if voted != _CAPACITY:
+                raise StorageError(
+                    409, "VOTES_PENDING", "全员投票后才能选定。",
+                    {"voted_count": voted, "required_count": _CAPACITY},
+                )
+            next_number = connection.execute(
+                "SELECT COALESCE(MAX(plan_number), 0) + 1 FROM plans WHERE room_id = ?", (room_id,)
+            ).fetchone()[0]
+            connection.execute(
+                "INSERT INTO plans (room_id, plan_number, batch_id, candidate_id) VALUES (?, ?, ?, ?)",
+                (room_id, next_number, batch_id, candidate_id),
+            )
+            connection.execute("UPDATE rooms SET phase = 'confirming' WHERE room_id = ?", (room_id,))
+            plan = {"candidate_id": candidate_id, "version": f"v{next_number}"}
+            return {"room_id": room_id, "phase": "confirming", **self._plan_state(connection, room_id, plan)}
+
+    def confirm(self, room_id: str, token: str, requested: dict) -> dict:
+        with self._transaction(write=True) as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            current = self._plan(connection, self._batch(connection, room))
+            if current is None or requested != current:
+                raise self._stale_plan(requested, current)
+            saved = connection.execute(
+                """
+                INSERT INTO confirmations (room_id, plan_number, member_id, confirmed_at) VALUES (?, ?, ?, ?)
+                ON CONFLICT (room_id, plan_number, member_id) DO NOTHING
+                """,
+                (room_id, int(current["version"][1:]), member_id, datetime.now(timezone.utc).isoformat()),
+            )
+            return {
+                "room_id": room_id, "phase": room["phase"], "accepted_new": saved.rowcount == 1,
+                **self._plan_state(connection, room_id, current),
+            }
+
+    def reopen(self, room_id: str, token: str, batch_id: str) -> dict:
+        with self._transaction(write=True) as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            self._require_organizer(member_id)
+            batch = self._batch(connection, room)
+            if room["phase"] == "collecting":
+                prior = connection.execute(
+                    "SELECT batch_id FROM candidate_batches WHERE room_id = ? AND collection_round = ?",
+                    (room_id, room["collection_round"] - 1),
+                ).fetchone()
+                if prior is not None and prior["batch_id"] == batch_id:
+                    return self._snapshot(connection, room, member_id)
+            self._require_batch(batch, batch_id)
+            connection.execute("UPDATE rooms SET collection_round = collection_round + 1 WHERE room_id = ?", (room_id,))
+            return self._transition(connection, room_id, token, "collecting")
