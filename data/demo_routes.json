@@ -1,0 +1,85 @@
+{
+  "data_version": "lzu-poi-1.0.0",
+  "schema_version": "1.0",
+  "status": "simulated",
+  "scenario_date": "2026-12-05",
+  "start": "2026-12-05T13:30:00+08:00",
+  "return_by": "2026-12-05T17:00:00+08:00",
+  "campus_id": "campus-lzu-chengguan-west",
+  "members": [
+    {
+      "id": "m01",
+      "budget_cap_cents": 8000
+    },
+    {
+      "id": "m02",
+      "budget_cap_cents": 9000
+    },
+    {
+      "id": "m03",
+      "budget_cap_cents": 10000
+    },
+    {
+      "id": "m04",
+      "budget_cap_cents": 12000
+    }
+  ],
+  "budget_basis": {
+    "includes_transport": true,
+    "scope": "per_person",
+    "includes_admission": true,
+    "includes_demo_reserves": true,
+    "excludes": [
+      "meal",
+      "guide",
+      "shopping"
+    ],
+    "share_rule": "equal_then_remainder_by_member_id"
+  },
+  "simulated_rain": {
+    "start": "2026-12-05T13:50:00+08:00",
+    "end": "2026-12-05T15:00:00+08:00"
+  },
+  "routes": [
+    {
+      "id": "r01",
+      "name": "黄河户外线",
+      "segment_ids": [
+        "t01a",
+        "t02a",
+        "t03a"
+      ],
+      "alternative_for": null
+    },
+    {
+      "id": "r02",
+      "name": "市博与阅览",
+      "segment_ids": [
+        "t04a",
+        "t05a",
+        "t06a"
+      ],
+      "alternative_for": null
+    },
+    {
+      "id": "r03",
+      "name": "省博与简牍",
+      "segment_ids": [
+        "t07a",
+        "t08a",
+        "t09a"
+      ],
+      "alternative_for": null
+    },
+    {
+      "id": "r04",
+      "name": "下雨先阅览，再游中山桥",
+      "segment_ids": [
+        "t06b",
+        "t10a",
+        "t03a"
+      ],
+      "alternative_for": "r01"
+    }
+  ]
+}
