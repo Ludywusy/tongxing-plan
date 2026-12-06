@@ -1,0 +1,2159 @@
+{
+  "scenario_set_version": "week3-scenarios-0.1",
+  "regression_version": "week3-regression-0.1",
+  "contract_version": "api-contract-v0.1",
+  "fixture_version": "1.1",
+  "dataset_version": "draft-mock-0.1",
+  "planner_version": "planner-baseline-0.1",
+  "scoring_version": "group-score-0.1",
+  "decision_version": "decision-draft-0.1",
+  "regression_fingerprint": "f0c5308a",
+  "passed": 12,
+  "failed": 0,
+  "scenarios": [
+    {
+      "scenario_id": "SC-01",
+      "focus": "正常四人、三条以上可行路线",
+      "expected": "三条以上不同可行候选，逐人费用与排序理由可核查",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "固定四人输入，枚举整程路线并评分排序",
+          "owner": "B"
+        },
+        {
+          "layer": "contract",
+          "action": "project",
+          "detail": "把候选投影成候选批次与逐人评分",
+          "owner": "B"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "min_feasible": 3,
+        "distinct_candidate_ids": true,
+        "per_member_cost_covered": true,
+        "comparison_available": true
+      },
+      "rejection_reason": "候选不足三条时如实给出条数与缺项，不用复制路线凑数。",
+      "service_assertion": "纯算法断言，不涉及服务端阶段。",
+      "ui_hint": "正常展示候选比较理由与逐人费用。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "可行候选 16 条",
+        "候选编号互不重复",
+        "前三条 3 条",
+        "契约可行数与规划一致",
+        "可行候选均已评分",
+        "六字段检测结果齐全",
+        "逐人承担额覆盖固定四人",
+        "契约可行候选带 score"
+      ]
+    },
+    {
+      "scenario_id": "SC-02",
+      "focus": "共同窗不存在或返校时间不足",
+      "expected": "实际无解，指出正确成员或节点",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "algorithm",
+          "action": "edit_input",
+          "detail": "m01 可用窗改为 18:30–20:00，其余不变",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "共同窗为空时不枚举候选",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "edit_input",
+          "detail": "四人窗统一压缩到 13:00–13:20",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "返校超出共同窗时按缺项输出",
+          "owner": "B"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "no_common_window": {
+          "explored": 0,
+          "feasible": 0
+        },
+        "short_return": {
+          "feasible": 0,
+          "incomplete_positive": true
+        }
+      },
+      "rejection_reason": "共同窗为空或返校超时属真实无解，返回成员编号与前置校验码。",
+      "service_assertion": "纯算法断言，不涉及服务端阶段。",
+      "ui_hint": "无解时显示缺共同窗或返校超时，并标出相关成员。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "共同窗为空时不枚举候选",
+        "共同窗为空时无可行候选",
+        "共同窗为空时给出缺口原因",
+        "返校时间不足时无可行候选",
+        "返校时间不足时按缺项如实输出",
+        "缺口原因列出前置校验码"
+      ]
+    },
+    {
+      "scenario_id": "SC-03",
+      "focus": "预算等号与超一分",
+      "expected": "临界通过，超一分报出成员与数值，原输入保留",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "algorithm",
+          "action": "edit_cost",
+          "detail": "取可行候选，把 m01 承担额改成预算上限",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "detect",
+          "detail": "等号预算应通过",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "edit_cost",
+          "detail": "把同一承担额加一分",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "detect",
+          "detail": "超一分报出成员与阈值，原输入不变",
+          "owner": "B"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "at_budget": "feasible",
+        "over_by_one_cent": "R-BUD-01",
+        "original_input_preserved": true
+      },
+      "rejection_reason": "预算按整数分比较，超一分命中 R-BUD-01 并报出成员与阈值。",
+      "service_assertion": "纯算法断言，不涉及服务端阶段。",
+      "ui_hint": "预算超一分时显示成员、阈值与实际承担额。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "等于上限通过",
+        "超一分被拒绝",
+        "只报一条预算规则原因",
+        "原因带实际金额",
+        "原因带预算上限",
+        "原因指向正确成员",
+        "原行程金额未被改写"
+      ]
+    },
+    {
+      "scenario_id": "SC-04",
+      "focus": "禁忌或交通冲突",
+      "expected": "相关候选被过滤，别名与正式码一致",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "algorithm",
+          "action": "edit_input",
+          "detail": "m01 的交通方式只保留 walk",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "交通冲突候选全部过滤",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "edit_input",
+          "detail": "m02 的禁忌改为 craft",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "只过滤命中路线",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "normalize",
+          "detail": "bike 与 bicycle 归一结果一致",
+          "owner": "B"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "transport_rule": "R-TRANS-01",
+        "taboo_rule": "R-TABOO-01",
+        "transport_alias": "bike=bicycle",
+        "partial_filter": true
+      },
+      "rejection_reason": "交通或禁忌冲突只过滤命中候选，交通旧码按别名表归一。",
+      "service_assertion": "纯算法断言，不涉及服务端阶段。",
+      "ui_hint": "交通或禁忌冲突显示命中的规则与地点。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "不接受 metro 时命中交通规则",
+        "交通冲突候选全部被过滤",
+        "禁忌命中地点标签",
+        "禁忌只过滤命中路线，其余仍可行",
+        "旧别名 bike 归一到 bicycle"
+      ]
+    },
+    {
+      "scenario_id": "SC-05",
+      "focus": "缺返程、营业或价格未知",
+      "expected": "补项而不虚构数据，结果可解释",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "algorithm",
+          "action": "edit_data",
+          "detail": "首个 POI 营业时间置空",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "相关候选标缺项、不评分",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "edit_data",
+          "detail": "首个 POI 价格置空",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "价格未知标缺项、不评分",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "edit_data",
+          "detail": "删除所有回校边",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "无返程时整批无可行",
+          "owner": "B"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "unknown_opening": "incomplete",
+        "unknown_price": "incomplete",
+        "missing_return": "no_feasible",
+        "no_fabricated_data": true
+      },
+      "rejection_reason": "营业、价格、返程未知时标 incomplete 并列出待补字段，不按全天营业或零费用处理。",
+      "service_assertion": "纯算法断言，不涉及服务端阶段。",
+      "ui_hint": "缺项候选显示待补字段，不与不可行混淆。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "营业未知：前置校验码 opening_unknown",
+        "营业未知：受影响路线不判可行",
+        "营业未知：缺项候选不评分、不进检测器",
+        "营业未知：逐条缺项带字段与原因",
+        "价格未知：前置校验码 unknown_field",
+        "价格未知：受影响路线不判可行",
+        "价格未知：缺项候选不评分、不进检测器",
+        "价格未知：逐条缺项带字段与原因",
+        "缺返程：前置校验码 missing_edge",
+        "缺返程：受影响路线不判可行",
+        "缺返程：缺项候选不评分、不进检测器",
+        "缺返程：逐条缺项带字段与原因",
+        "缺返程：整批无可行候选"
+      ]
+    },
+    {
+      "scenario_id": "SC-06",
+      "focus": "无兴趣与明显偏好差异",
+      "expected": "中性 0.5、四人等权和分项一致",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "algorithm",
+          "action": "edit_input",
+          "detail": "清空四人兴趣标签与权重",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "score",
+          "detail": "全部候选按中性 0.5 评分",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "score",
+          "detail": "固定样例四人等权与分项可核查",
+          "owner": "B"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "neutral_score": 0.5,
+        "equal_member_weight": true,
+        "published_score_digits": 6
+      },
+      "rejection_reason": "未填兴趣按中性 0.5 计，四人等权，不因缺标签淘汰候选。",
+      "service_assertion": "纯算法断言，不涉及服务端阶段。",
+      "ui_hint": "正常展示候选比较理由与逐人费用。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "无兴趣样例仍产生可行候选",
+        "四人均标记中性",
+        "群体分为 0.5",
+        "最低成员分为 0.5",
+        "契约投影带中性标记",
+        "原样例四人命中与未命中不完全相同",
+        "原样例群体分与最低分不同"
+      ]
+    },
+    {
+      "scenario_id": "SC-07",
+      "focus": "候选评分同分、输入顺序改变",
+      "expected": "并列结果确定，重复运行一致",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "algorithm",
+          "action": "edit_input",
+          "detail": "复制首名候选并换成更大编号",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "sort",
+          "detail": "同分按候选编号升序",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "edit_data",
+          "detail": "POI 列表逆序",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "前三条与指纹不受输入顺序影响",
+          "owner": "B"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "tie_break": "candidate_id_asc",
+        "order_free": true,
+        "fingerprint_stable": true
+      },
+      "rejection_reason": "同分按候选编号升序，输入顺序不改变 top 与指纹。",
+      "service_assertion": "纯算法断言，不涉及服务端阶段。",
+      "ui_hint": "正常展示候选比较理由与逐人费用。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "两条候选精确分数相同",
+        "同分按候选编号升序",
+        "录入顺序改变后前三条不变",
+        "录入顺序改变后逐条评分不变",
+        "顺序无关指纹一致"
+      ]
+    },
+    {
+      "scenario_id": "SC-08",
+      "focus": "同一成员重试投票与改投",
+      "expected": "总投票人数不超四，当前票替换",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "decision",
+          "action": "vote",
+          "detail": "m01 对同一候选重复提交两次",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "vote",
+          "detail": "m01 改投另一候选",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "tally",
+          "detail": "当前票只保留一张",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "freeze",
+          "detail": "冻结后改投拒绝",
+          "owner": "A"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "voter_count_at_most": 4,
+        "current_vote_count": 1,
+        "zero_vote_candidates_kept": true,
+        "frozen_change_rejected": true
+      },
+      "rejection_reason": "同一成员每批只有一张当前票，重复提交覆盖不累加；冻结后改投报 INVALID_PHASE。",
+      "service_assertion": "冻结阶段拒绝改投，返回 INVALID_PHASE。",
+      "ui_hint": "改投提示当前票已覆盖，冻结后提示投票已结束。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "三次提交均通过",
+        "当前票只有 1 张",
+        "重复提交不增票",
+        "改投覆盖原票",
+        "投票人数不超四人",
+        "零票候选也在计数中",
+        "冻结后改投映射到 INVALID_PHASE"
+      ]
+    },
+    {
+      "scenario_id": "SC-09",
+      "focus": "票数并列",
+      "expected": "已公布群体分再按编号得到相同推荐",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "decision",
+          "action": "edit_score",
+          "detail": "构造 2:2 并列，两条候选群体分不同",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "recommend",
+          "detail": "推荐群体分高者",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "edit_score",
+          "detail": "两条候选群体分也相同",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "recommend",
+          "detail": "按候选编号升序取推荐",
+          "owner": "B"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "tie_by_votes": true,
+        "then_published_score": true,
+        "then_candidate_id": true
+      },
+      "rejection_reason": "票数并列先比已公布群体分，再比候选编号，推荐与实际选定分别展示。",
+      "service_assertion": "纯算法断言，不涉及服务端阶段。",
+      "ui_hint": "正常展示候选比较理由与逐人费用。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "票数二比二并列",
+        "同票按已公布群体分取推荐",
+        "两条候选群体分相同",
+        "分数也相同时按候选编号升序",
+        "四人均已投票"
+      ]
+    },
+    {
+      "scenario_id": "SC-10",
+      "focus": "改预算并 reopen 重规划",
+      "expected": "旧批票与选择拒绝，新批按最新四份输入生成",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "decision",
+          "action": "select",
+          "detail": "四人投票并选定，得到 v1",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "reopen",
+          "detail": "发起人开启新一轮收集",
+          "owner": "A"
+        },
+        {
+          "layer": "algorithm",
+          "action": "edit_input",
+          "detail": "m04 预算改为 2800 分",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "用最新四份输入重新发布批次",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "reject",
+          "detail": "旧批次票与旧版本确认被拒",
+          "owner": "A"
+        },
+        {
+          "layer": "decision",
+          "action": "select",
+          "detail": "新批次选定为 v2",
+          "owner": "A"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "old_batch_rejected": true,
+        "old_plan_version_rejected": true,
+        "new_batch_by_latest_input": true,
+        "versions": [
+          "v1",
+          "v2"
+        ]
+      },
+      "rejection_reason": "旧批次票报 STALE_CANDIDATE_BATCH，旧版本确认报 STALE_PLAN_VERSION，版本递增不复用。",
+      "service_assertion": "reopen 后旧批次票、旧版本确认均被拒；新批次按最新四份偏好生成。",
+      "ui_hint": "重开后提示旧批次与旧版本已失效。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "两次选定均通过",
+        "首次选定为 v1",
+        "重规划后选定为 v2",
+        "批次编号不复用",
+        "整体输入指纹随预算变化",
+        "检测输入指纹未被整体输入指纹替换",
+        "旧批次票映射到 STALE_CANDIDATE_BATCH",
+        "旧版本确认映射到 STALE_PLAN_VERSION",
+        "新批次可行数按最新预算收敛"
+      ]
+    },
+    {
+      "scenario_id": "SC-11",
+      "focus": "规划晚到与旧版本确认",
+      "expected": "输入修订不符的结果作废，旧确认不锁新版本",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "decision",
+          "action": "check",
+          "detail": "同版本规划结果接收",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "edit_meta",
+          "detail": "分别改动偏好修订、数据版本、输入哈希",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "reject",
+          "detail": "三类晚到结果作废",
+          "owner": "A"
+        },
+        {
+          "layer": "decision",
+          "action": "confirm",
+          "detail": "旧版本确认拒绝、当前版本确认通过",
+          "owner": "A"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "stale_planning_input_rejected": true,
+        "three_metadata_independent": true,
+        "old_confirmation_rejected": true
+      },
+      "rejection_reason": "偏好修订、数据版本或输入哈希任一不符报 STALE_PLANNING_INPUT，旧确认不锁新版本。",
+      "service_assertion": "晚到规划结果按三个元数据分别作废；确认只锁当前版本。",
+      "ui_hint": "晚到结果显示输入版本不符，旧确认提示版本已更新。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "同版本的规划结果接收",
+        "三类晚到结果都映射到 STALE_PLANNING_INPUT",
+        "旧版本确认被拒绝",
+        "当前版本确认通过",
+        "五字段中两个指纹彼此独立"
+      ]
+    },
+    {
+      "scenario_id": "SC-12",
+      "focus": "全部失败或只有少量可行候选",
+      "expected": "输出实际条数与原因，票不会把不可行变可行",
+      "fixture_version": "1.1",
+      "dataset_version": "draft-mock-0.1",
+      "planner_version": "planner-baseline-0.1",
+      "input": {
+        "fixture_version": "1.1",
+        "members": [
+          {
+            "member_id": "m01",
+            "display_name": "甲",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 8000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "photo"
+            ],
+            "interest_weight": {
+              "photo": 3
+            }
+          },
+          {
+            "member_id": "m02",
+            "display_name": "乙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T18:00:00+08:00"
+              }
+            ],
+            "budget_cap": 9000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "outdoor"
+            ],
+            "interest_weight": {
+              "outdoor": 2
+            }
+          },
+          {
+            "member_id": "m03",
+            "display_name": "丙",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:00:00+08:00",
+                "end": "2026-11-21T17:00:00+08:00"
+              }
+            ],
+            "budget_cap": 10000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "exhibition"
+            ],
+            "interest_weight": {
+              "exhibition": 3
+            }
+          },
+          {
+            "member_id": "m04",
+            "display_name": "丁",
+            "available_windows": [
+              {
+                "start": "2026-11-21T13:30:00+08:00",
+                "end": "2026-11-21T17:30:00+08:00"
+              }
+            ],
+            "budget_cap": 12000,
+            "budget_basis": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            },
+            "allowed_transport": [
+              "metro",
+              "walk"
+            ],
+            "taboo_tags": [],
+            "interest_tags": [
+              "craft"
+            ],
+            "interest_weight": {
+              "craft": 2
+            }
+          }
+        ],
+        "planner_limits": {
+          "max_stops": 2,
+          "max_routes": 24,
+          "top_n": 3
+        }
+      },
+      "operations": [
+        {
+          "layer": "algorithm",
+          "action": "edit_data",
+          "detail": "全部 POI 营业时间置空",
+          "owner": "B"
+        },
+        {
+          "layer": "algorithm",
+          "action": "plan",
+          "detail": "全部候选失败、不评分、给出原因",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "tally",
+          "detail": "推荐为空",
+          "owner": "B"
+        },
+        {
+          "layer": "decision",
+          "action": "reject",
+          "detail": "投缺项候选被拒",
+          "owner": "A"
+        },
+        {
+          "layer": "rerun",
+          "action": "regression",
+          "detail": "python -m algorithm.week3_regression（全量）或 python -m algorithm.week3_regression --json（结构化出口）",
+          "owner": "B"
+        }
+      ],
+      "expected_result": {
+        "report_actual_count": true,
+        "recommendation_empty": true,
+        "infeasible_cannot_become_feasible": true
+      },
+      "rejection_reason": "投给不可行候选报 CANDIDATE_NOT_FEASIBLE，票数不能把不可行变成可行。",
+      "service_assertion": "投票接口拒绝不可行候选，页面显示拒绝原因。",
+      "ui_hint": "候选不足时显示实际条数与原因，不隐藏不可行候选。",
+      "algorithm_assertion": true,
+      "evidence": [
+        "枚举上限为一时只产生一条",
+        "不复制路线凑数",
+        "少量候选给出数量说明",
+        "全部失败时无可行候选",
+        "全部失败时不评分",
+        "失败原因指向待补字段",
+        "无可行候选时推荐为空",
+        "缺项候选投票映射到 CANDIDATE_NOT_FEASIBLE"
+      ]
+    }
+  ],
+  "review": {
+    "algorithm": "B 落地十二项断言并复跑",
+    "service": "A 在集成测试中验证阶段、权限与持久化",
+    "ui": "C 提供对应界面提示"
+  },
+  "scenario_fingerprint": "228c2434"
+}
