@@ -13,8 +13,9 @@ from pathlib import Path
 from uuid import uuid4
 
 from algorithm.conflict_detector import REQUIRED_MEMBER_IDS
+from algorithm.planner_service import PlanningUnavailable, generate_candidates
 from backend.models import PreferencesRequest
-from backend.rules_adapter import PlanningUnavailable, generate_candidates, load_candidate_pool, project_members
+from backend.rules_adapter import load_candidate_pool, project_members
 
 _CAPACITY = len(REQUIRED_MEMBER_IDS)
 _ORGANIZER = REQUIRED_MEMBER_IDS[0]

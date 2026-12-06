@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'room_time.dart';
 import 'transport_codes.dart';
 
+part 'online_room_decisions.dart';
+
 const _onlineInk = Color(0xFF252D2B);
 const _onlineGreen = Color(0xFF3E6B60);
 const _onlineLime = Color(0xFFD9F17B);
@@ -41,6 +43,14 @@ class RoomApiException implements Exception {
         return '房间已满，无法加入。';
       case 'INVALID_PHASE':
         return '房间当前阶段不接受此操作，请刷新房间状态。';
+      case 'STALE_PLANNING_INPUT':
+        return '偏好或收集轮次已更新，请核对后重新发布。';
+      case 'STALE_CANDIDATE_BATCH':
+        return '候选批次已更新，请重新查看方案。';
+      case 'STALE_PLAN_VERSION':
+        return '选定方案已更新，请重新查看并确认当前版本。';
+      case 'VOTES_PENDING':
+        return '请等四位成员都投票后再选定。';
       case 'IDEMPOTENCY_CONFLICT':
         return '重试请求与原操作不一致，请刷新后重新发起操作。';
       case 'INVALID_INPUT':
@@ -129,6 +139,21 @@ class RoomApiClient {
           token: token,
         ),
       );
+
+  Future<RoomSnapshot> writeDecision(
+    RoomIdentity identity,
+    RoomDecisionAction action,
+    Map<String, dynamic> payload,
+  ) async {
+    final json = await _request(
+      action.method,
+      '/rooms/${Uri.encodeComponent(identity.roomId)}/${action.path}',
+      token: identity.memberToken,
+      payload: payload,
+    );
+    if (action.returnsSnapshot) return RoomSnapshot.fromJson(json);
+    return getSnapshot(identity.roomId, identity.memberToken);
+  }
 
   Future<Map<String, dynamic>> _request(
     String method,
@@ -479,6 +504,15 @@ class RoomRepository {
     return api.getSnapshot(identity.roomId, identity.memberToken);
   }
 
+  Future<RoomSnapshot> writeDecision(
+    RoomIdentity identity,
+    RoomDecisionAction action,
+    Map<String, dynamic> payload,
+  ) async {
+    await _checkServiceBinding();
+    return api.writeDecision(identity, action, payload);
+  }
+
   Future<void> _checkServiceBinding() async {
     final saved = await store.loadBaseUrl();
     if (saved != null &&
@@ -516,6 +550,7 @@ class RoomSnapshot {
     required this.submittedCount,
     required this.requiredCount,
     required this.summary,
+    this.decision,
   });
 
   final String roomId;
@@ -530,6 +565,7 @@ class RoomSnapshot {
   final int submittedCount;
   final int requiredCount;
   final RoomSummary? summary;
+  final RoomDecision? decision;
 
   factory RoomSnapshot.fromJson(Map<String, dynamic> json) {
     final progress = Map<String, dynamic>.from(
@@ -556,6 +592,7 @@ class RoomSnapshot {
       summary: summary is Map
           ? RoomSummary.fromJson(Map<String, dynamic>.from(summary))
           : null,
+      decision: RoomDecision.fromSnapshot(json),
     );
   }
 }
@@ -744,7 +781,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
     } finally {
       if (mounted) setState(() => _initializing = false);
     }
-    if (_identity != null) await _refresh(showSpinner: false);
+    if (_identity != null) await _refresh();
   }
 
   @override
@@ -809,7 +846,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
         _error = null;
         _notice = '服务地址已保存。';
       });
-      if (_identity != null) await _refresh(showSpinner: false);
+      if (_identity != null) await _refresh();
     } on Object catch (error) {
       setState(() => _error = _friendlyError(error));
     }
@@ -934,7 +971,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
       _pendingOperation = null;
       _resetPreferenceDraft();
       if (mounted) setState(() => _notice = '已连接房间，正在读取最新快照。');
-      await _refresh(showSpinner: false);
+      await _refresh();
     } on Object catch (error) {
       _pendingOperation = await _store!.loadPendingOperation();
       _reportError(error);
@@ -953,7 +990,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
       _identity = await _repository.retryPendingOperation();
       _pendingOperation = null;
       _resetPreferenceDraft();
-      await _refresh(showSpinner: false);
+      await _refresh();
     } on Object catch (error) {
       _pendingOperation = await _store!.loadPendingOperation();
       _reportError(error);
@@ -962,7 +999,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
     }
   }
 
-  Future<void> _refresh({bool showSpinner = true}) async {
+  Future<void> _refresh({String? conflictMessage}) async {
     final identity = _identity;
     if (_store == null || identity == null || _refreshing) return;
     if (mounted) {
@@ -976,23 +1013,77 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
       final snapshot = await _repository.refresh(identity);
       if (!mounted) return;
       final firstSnapshot = _snapshot == null;
+      final message = conflictMessage == null
+          ? '已同步 · ${RoomTime.format(DateTime.now().toUtc())}'
+          : '$conflictMessage 已刷新房间。';
       setState(() {
         _snapshot = snapshot;
         _refreshing = false;
         _snapshotStale = false;
-        _notice = '已同步 · ${RoomTime.format(DateTime.now().toUtc())}';
+        _notice = message;
         if (firstSnapshot && !_draftTouched) {
           _tripDate = DateTime.parse(snapshot.tripDate);
           _resetPreferenceDraft();
         }
       });
+      if (conflictMessage != null) _showRoomMessage(message);
     } on Object catch (error) {
       if (!mounted) return;
+      final message = conflictMessage == null
+          ? _friendlyError(error)
+          : '$conflictMessage 刷新失败，请重试。';
       setState(() {
         _refreshing = false;
         _snapshotStale = _snapshot != null;
-        _error = _friendlyError(error);
+        _error = message;
       });
+      if (conflictMessage != null) _showRoomMessage(message);
+    }
+  }
+
+  bool get _decisionDisabled => _busy || _refreshing || _snapshotStale;
+
+  Future<void> _writeDecision(
+    RoomDecisionAction action,
+    Map<String, dynamic> payload,
+  ) async {
+    final identity = _identity;
+    if (_store == null || identity == null || _decisionDisabled) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await _syncBaseUrl();
+      final snapshot = await _repository.writeDecision(
+        identity,
+        action,
+        payload,
+      );
+      if (!mounted) return;
+      setState(() {
+        _snapshot = snapshot;
+        _notice = '已同步 · ${RoomTime.format(DateTime.now().toUtc())}';
+      });
+    } on RoomApiException catch (error) {
+      if (error.statusCode == 409) {
+        await _refresh(conflictMessage: error.displayMessage);
+      } else {
+        if (mounted &&
+            error.code != 'PLANNING_UNAVAILABLE' &&
+            (error.statusCode == 0 ||
+                error.statusCode >= 500 ||
+                error.code == 'INVALID_RESPONSE')) {
+          setState(() => _snapshotStale = true);
+        }
+        _reportError(error);
+      }
+    } on Object catch (error) {
+      if (mounted) setState(() => _snapshotStale = true);
+      _reportError(error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -1059,7 +1150,13 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
       await _repository.savePreferences(identity, payload);
       if (!mounted) return;
       setState(() => _notice = '偏好已保存，正在刷新房间进度。');
-      await _refresh(showSpinner: false);
+      await _refresh();
+    } on RoomApiException catch (error) {
+      if (error.statusCode == 409) {
+        await _refresh(conflictMessage: error.displayMessage);
+      } else {
+        _reportError(error);
+      }
     } on Object catch (error) {
       _reportError(error);
     } finally {
@@ -1113,6 +1210,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
     if (!mounted) return;
     final message = _friendlyError(error);
     setState(() => _error = message);
+    _showRoomMessage(message);
+  }
+
+  void _showRoomMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -1120,6 +1221,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
 
   @override
   Widget build(BuildContext context) {
+    final snapshot = _snapshot;
+    final decision = snapshot?.decision;
     return Scaffold(
       backgroundColor: _onlinePaper,
       appBar: AppBar(
@@ -1167,7 +1270,19 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
                         const SizedBox(height: 16),
                         _roomCard(),
                         const SizedBox(height: 14),
-                        _preferenceCard(),
+                        if (snapshot != null && decision != null)
+                          _RoomDecisionPanel(
+                            snapshot: snapshot,
+                            decision: decision,
+                            disabled: _decisionDisabled,
+                            submitting: _busy,
+                            onAction: _writeDecision,
+                          ),
+                        if (snapshot == null ||
+                            snapshot.phase == 'collecting') ...[
+                          if (decision != null) const SizedBox(height: 14),
+                          _preferenceCard(),
+                        ],
                       ],
                     ],
                   ),

@@ -11,27 +11,35 @@ import json
 import sys
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
+from datetime import datetime
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, TypedDict
+from zoneinfo import ZoneInfo
 
-from algorithm.conflict_detector import Status, fingerprint
-from algorithm.planner_baseline import BASELINE_VERSION, plan
+from algorithm.conflict_detector import REQUIRED_MEMBER_IDS, Status, fingerprint, parse_time
+from algorithm.planner_baseline import BASELINE_VERSION, BaselineResult, CandidateRow, plan
 from algorithm.week3_regression import (
     adapt_dataset,
     contract_batch,
     load_package,
+    published,
 )
 
 SERVICE_VERSION = "planner-service-0.1"
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATA_ROOT = ROOT
-PLAN_LIMITS = {"max_stops": 2, "max_routes": 24, "top_n": 3}
+PLAN_LIMITS = {"max_stops": 2, "max_routes": 144, "top_n": 3}
 BATCH_HEAD = "service-batch-"
 COLLECTION_ROUND = 1
 
 
 class PlanningUnavailable(Exception):
     """数据包不可读、版本不一致或成员资料不完整时拒绝生成。"""
+
+
+class _UnsupportedDemoDate(PlanningUnavailable):
+    """房间出行日期没有对应的模拟交通数据。"""
 
 
 class ServiceRequest(TypedDict):
@@ -80,8 +88,8 @@ def check_members(members: Any) -> list[dict[str, Any]]:
     ]
     if any(not isinstance(mid, str) or not mid for mid in ids):
         raise PlanningUnavailable("成员标识缺失")
-    if len(set(ids)) != 4:
-        raise PlanningUnavailable("成员标识重复")
+    if set(ids) != set(REQUIRED_MEMBER_IDS):
+        raise PlanningUnavailable("需要四个不同的房间成员标识")
     return deepcopy(rows)
 
 
@@ -110,12 +118,17 @@ def build_fixture(
     timezone: str,
     version: str,
 ) -> dict[str, Any]:
-    """把房间偏好投影成检测器认识的 fixture，字段原样保留。"""
+    """把房间偏好投影成检测器认识的 fixture。"""
+    rows = [deepcopy(dict(member)) for member in members]
+    for row in rows:
+        weights = {tag: 1 for tag in row.get("interest_tags", [])}
+        weights.update(row.get("interest_weight", {}))
+        row["interest_weight"] = weights
     return {
         "fixture_version": version,
         "timezone": timezone,
         "trip_date": trip_date,
-        "members": deepcopy(list(members)),
+        "members": rows,
     }
 
 
@@ -134,6 +147,7 @@ def _make_batch(
     fixture: Mapping[str, Any],
     package: Mapping[str, Any],
     result: Mapping[str, Any],
+    candidates: Sequence[CandidateRow],
 ) -> dict[str, Any]:
     """按规划结果构造批次；外部投影只取这里组装好的候选。"""
     version = str(package["poi"]["data_version"])
@@ -156,13 +170,92 @@ def _make_batch(
                 "input_fingerprint": row["detection"]["input_fingerprint"]
                 if isinstance(row["detection"], Mapping) else "",
             }
-            for row in result["candidates"]
+            for row in candidates
         ],
         "shortage": list(result["shortage"]),
         "baseline_fingerprint": result["baseline_fingerprint"],
         "is_mock": bool(result["is_mock"]),
         "note": result["note"],
     }
+
+
+def _prepare_candidates(
+    candidates: list[dict[str, Any]],
+    rows: Sequence[CandidateRow],
+    poi: Mapping[str, Any],
+    zone: ZoneInfo,
+) -> None:
+    origin = poi["origin"]
+    names = {place["id"]: place["name"] for place in [origin, *poi["pois"]]}
+    public_tags = {place[key] for place in poi["pois"] for key in ("category", "environment")}
+    reviewed_at = datetime.fromisoformat(poi["reviewed_on"]).replace(tzinfo=zone).isoformat()
+    for candidate, row in zip(candidates, rows, strict=True):
+        route_names = [names[pid] for pid in row["route"]]
+        candidate["display_name"] = " → ".join(route_names)
+        source = candidate["source"]
+        source["retrieved_at"] = reviewed_at
+        if candidate["nodes"]:
+            labels = []
+            previous = origin["name"]
+            for stop in route_names:
+                labels.extend([f"{previous} → {stop}", stop])
+                previous = stop
+            labels.append(f"{previous} → {origin['name']}")
+            for node, label in zip(candidate["nodes"], labels, strict=True):
+                node.update(display_name=label, source=source)
+        if candidate["score"]:
+            for member_score in candidate["score"]["members"].values():
+                for field in ("matched_tags", "unmatched_tags"):
+                    member_score[field] = [tag for tag in member_score[field] if tag in public_tags]
+
+
+def _published_order(row: CandidateRow) -> tuple:
+    score = row["score"]
+    if score is None:
+        return 1, row["status"] != Status.INFEASIBLE.value, row["candidate_id"]
+    return (
+        0, -published(Fraction(score["mean_exact"])), -published(Fraction(score["min_exact"])),
+        score["duration_minutes"], score["total_cost_cents"], row["candidate_id"],
+    )
+
+
+def _plan_batch(
+    package: Mapping[str, Any],
+    trip_date: str,
+    timezone: str,
+    members: Sequence[Mapping[str, Any]],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    try:
+        scenario = package["demo_routes"]
+        scenario_date = scenario["scenario_date"]
+        if trip_date != scenario_date:
+            raise _UnsupportedDemoDate(f"模拟交通数据仅适用于 {scenario_date}。")
+        version = str(package["poi"]["data_version"])
+        if any(document["data_version"] != version for document in package.values()):
+            raise PlanningUnavailable("规划数据包版本不一致")
+        zone = ZoneInfo(timezone)
+        start, end = (
+            parse_time(scenario[field]).astimezone(zone) for field in ("start", "return_by")
+        )
+        if str(start.date()) != scenario_date or str(end.date()) != scenario_date or start >= end:
+            raise PlanningUnavailable("模拟交通数据有效时段不合法")
+        fixture = build_fixture(members, trip_date, timezone, version)
+        dataset = adapt_dataset(package, include_group_fares=True)
+        result: BaselineResult = plan(fixture, dataset, **PLAN_LIMITS, planning_window=(start, end))
+        chosen = sorted(result["candidates"], key=_published_order)[:PLAN_LIMITS["top_n"]]
+        batch = _make_batch(fixture, package, result, chosen)
+        view = contract_batch(
+            batch, result, collection_round=COLLECTION_ROUND, planner_version=BASELINE_VERSION,
+        )
+        _prepare_candidates(view["candidates"], chosen, package["poi"], zone)
+        view["summary_message"] = None
+        if result["feasible"] < PLAN_LIMITS["top_n"]:
+            view["summary_message"] = " ".join([
+                f"当前有 {result['feasible']} 个可行候选。", *result["shortage"],
+            ])
+        return batch, view
+    except (OSError, ValueError, KeyError, TypeError, OverflowError) as exc:
+        raise PlanningUnavailable("规划数据或房间偏好格式不合法") from exc
 
 
 def generate_candidates(
@@ -177,26 +270,14 @@ def generate_candidates(
         raise PlanningUnavailable("出行日期缺失")
     if not isinstance(timezone, str) or not timezone:
         raise PlanningUnavailable("时区缺失")
-    package = _package_of(pool, DEFAULT_DATA_ROOT)
-    version = str(package["poi"]["data_version"])
-    fixture = build_fixture(rows, trip_date, timezone, version)
-    result = plan(fixture, adapt_dataset(package), **PLAN_LIMITS)
-    feasible = result["feasible"]
-    if feasible == 0 and not result["shortage"]:
-        raise PlanningUnavailable("没有可行候选也没有缺口说明")
-    batch = _make_batch(fixture, package, result)
-    view = contract_batch(
-        batch, result,
-        collection_round=COLLECTION_ROUND,
-        planner_version=BASELINE_VERSION,
-    )
-    if feasible >= 3:
-        summary = None
-    else:
-        summary = f"当前有 {feasible} 个可行候选。"
-        if result["shortage"]:
-            summary += " ".join(result["shortage"])
-    return deepcopy(view["candidates"]), summary
+    try:
+        package = _package_of(pool, DEFAULT_DATA_ROOT)
+        _, view = _plan_batch(package, trip_date, timezone, rows)
+    except _UnsupportedDemoDate as exc:
+        return [], f"当前有 0 个可行候选。{exc}"
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise PlanningUnavailable("规划数据包不可读") from exc
+    return view["candidates"], view["summary_message"]
 
 
 def build_service_result(
@@ -205,22 +286,13 @@ def build_service_result(
     data_root: str | Path = DEFAULT_DATA_ROOT,
 ) -> ServiceResult:
     """离线入口：接收完整请求，返回批次元数据和指纹供报告记录。"""
-    check_members(request.get("members"))
+    rows = check_members(request.get("members"))
     if not isinstance(request.get("trip_date"), str):
         raise PlanningUnavailable("出行日期缺失")
     if not isinstance(request.get("timezone"), str):
         raise PlanningUnavailable("时区缺失")
     package = load_package(data_root)
-    fixture = build_fixture(
-        request["members"], request["trip_date"], request["timezone"],
-        str(package["poi"]["data_version"]))
-    result = plan(fixture, adapt_dataset(package), **PLAN_LIMITS)
-    batch = _make_batch(fixture, package, result)
-    view = contract_batch(
-        batch, result,
-        collection_round=COLLECTION_ROUND,
-        planner_version=BASELINE_VERSION,
-    )
+    batch, view = _plan_batch(package, request["trip_date"], request["timezone"], rows)
     result = ServiceResult(
         candidate_batch=view,
         candidates=deepcopy(view["candidates"]),
