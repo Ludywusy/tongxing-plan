@@ -1,0 +1,403 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ludywusy/tongxing-plan/blob/main/schemas/preference-draft.schema.json",
+  "title": "同行计划自然语言填报草稿",
+  "description": "模型抽取与个人偏好表单之间的中间结构。字段允许部分缺失或带歧义，问题定位到字段路径并附可直接回答的追问。确认后的值须符合后端 PreferencesRequest。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "fields",
+    "issues"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "room_date": {
+      "type": "string",
+      "format": "date",
+      "description": "房间日期，用来判断文本中的相对日期是否冲突。"
+    },
+    "source_text": {
+      "type": "string",
+      "description": "成员提交的原文，保留供界面回看。"
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available_windows",
+        "budget_cap",
+        "budget_basis",
+        "allowed_transport",
+        "taboo_tags"
+      ],
+      "properties": {
+        "available_windows": {
+          "$ref": "#/$defs/windowsField"
+        },
+        "budget_cap": {
+          "$ref": "#/$defs/budgetField"
+        },
+        "budget_basis": {
+          "$ref": "#/$defs/basisField"
+        },
+        "allowed_transport": {
+          "$ref": "#/$defs/transportField"
+        },
+        "taboo_tags": {
+          "$ref": "#/$defs/tagsField"
+        },
+        "must_visit_tags": {
+          "$ref": "#/$defs/tagsField"
+        },
+        "interest_tags": {
+          "$ref": "#/$defs/tagsField"
+        },
+        "interest_weight": {
+          "$ref": "#/$defs/weightField"
+        },
+        "walk_tolerance": {
+          "$ref": "#/$defs/numberField"
+        },
+        "declared_level": {
+          "$ref": "#/$defs/levelField"
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/issue"
+      }
+    }
+  },
+  "$defs": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "resolved",
+        "missing",
+        "ambiguous",
+        "conflict"
+      ],
+      "description": "resolved 表示抽取已确定，仍须过规则校验；missing 缺项；ambiguous 语义待确认；conflict 输入内部矛盾。"
+    },
+    "meta": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "raw_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "触发该字段的原文片段，未出现时为 null。"
+        }
+      }
+    },
+    "dateTimeOffset": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "description": "带显式 UTC 偏移的 ISO 8601 时间。"
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/dateTimeOffset"
+        },
+        "end": {
+          "$ref": "#/$defs/dateTimeOffset"
+        }
+      }
+    },
+    "windowsField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/window"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "budgetField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "人民币整数分，每人上限。"
+            }
+          }
+        }
+      ]
+    },
+    "basisValue": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "includes_transport": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "per_person",
+            "per_group",
+            null
+          ]
+        },
+        "share_rule": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "basisField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/basisValue"
+            }
+          }
+        }
+      ]
+    },
+    "transportField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "description": "规范码或已识别别名，确认前可含未识别词。"
+            }
+          }
+        }
+      ]
+    },
+    "tagsField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "weightField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "numberField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "levelField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "enum": [
+                  "must",
+                  "prefer",
+                  "none"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "issueCode": {
+      "type": "string",
+      "enum": [
+        "FIELD_MISSING",
+        "TIME_INCOMPLETE",
+        "TIME_REVERSED",
+        "DATE_CONFLICT",
+        "BUDGET_UNIT_UNCLEAR",
+        "BUDGET_SCOPE_UNCLEAR",
+        "TRANSPORT_VAGUE",
+        "TRANSPORT_UNKNOWN",
+        "TABOO_MISSING",
+        "TABOO_CONFLICT",
+        "TAG_UNKNOWN"
+      ]
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "code",
+        "question"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "字段路径，如 /fields/budget_cap。"
+        },
+        "code": {
+          "$ref": "#/$defs/issueCode"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "description": "可直接回答的追问。"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "可选答案，供界面展示。"
+        },
+        "evidence": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "触发问题的原文依据，字段未出现时为 null。"
+        }
+      }
+    }
+  }
+}

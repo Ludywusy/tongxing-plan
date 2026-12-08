@@ -1,0 +1,625 @@
+{
+  "cases_version": "1.0",
+  "schema_ref": "schemas/preference-draft.schema.json",
+  "room_date": "2026-12-05",
+  "timezone": "Asia/Shanghai",
+  "cases": [
+    {
+      "case_id": "C01",
+      "focus": "完整文本，所有硬约束可直接确认",
+      "source_text": "我12月5号下午一点半到五点半都有空，预算个人上限80块含来回交通，坐地铁和公交都行，没有禁忌，喜欢看展和书店。",
+      "draft": {
+        "schema_version": "1.0",
+        "room_date": "2026-12-05",
+        "source_text": "我12月5号下午一点半到五点半都有空，预算个人上限80块含来回交通，坐地铁和公交都行，没有禁忌，喜欢看展和书店。",
+        "fields": {
+          "available_windows": {
+            "status": "resolved",
+            "raw_text": "12月5号下午一点半到五点半都有空",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:30:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "status": "resolved",
+            "raw_text": "个人上限80块",
+            "value": 8000
+          },
+          "budget_basis": {
+            "status": "resolved",
+            "raw_text": "含来回交通",
+            "value": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            }
+          },
+          "allowed_transport": {
+            "status": "resolved",
+            "raw_text": "坐地铁和公交都行",
+            "value": [
+              "metro",
+              "bus"
+            ]
+          },
+          "taboo_tags": {
+            "status": "resolved",
+            "raw_text": "没有禁忌",
+            "value": []
+          },
+          "interest_tags": {
+            "status": "resolved",
+            "raw_text": "喜欢看展和书店",
+            "value": [
+              "gallery",
+              "bookstore"
+            ]
+          },
+          "must_visit_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_weight": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          },
+          "walk_tolerance": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": 0
+          },
+          "declared_level": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          }
+        },
+        "issues": []
+      }
+    },
+    {
+      "case_id": "C02",
+      "focus": "待补：时间只有开始、预算口径不清、交通都行、禁忌未提",
+      "source_text": "我大概下午一点半开始，预算总共80元，交通都行，其他没想好。",
+      "draft": {
+        "schema_version": "1.0",
+        "room_date": "2026-12-05",
+        "source_text": "我大概下午一点半开始，预算总共80元，交通都行，其他没想好。",
+        "fields": {
+          "available_windows": {
+            "status": "missing",
+            "raw_text": "大概下午一点半开始",
+            "value": null
+          },
+          "budget_cap": {
+            "status": "ambiguous",
+            "raw_text": "预算总共80元",
+            "value": 8000
+          },
+          "budget_basis": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "allowed_transport": {
+            "status": "ambiguous",
+            "raw_text": "交通都行",
+            "value": null
+          },
+          "taboo_tags": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "must_visit_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_weight": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          },
+          "walk_tolerance": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": 0
+          },
+          "declared_level": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          }
+        },
+        "issues": [
+          {
+            "field": "/fields/available_windows",
+            "code": "TIME_INCOMPLETE",
+            "question": "请给出结束时间，例如下午五点半。",
+            "options": [
+              "17:00",
+              "17:30",
+              "18:00"
+            ],
+            "evidence": "大概下午一点半开始"
+          },
+          {
+            "field": "/fields/budget_cap",
+            "code": "BUDGET_SCOPE_UNCLEAR",
+            "question": "这是您个人的上限吗，是否包含来回交通？",
+            "options": [
+              "个人上限且含往返交通",
+              "个人上限但不含交通",
+              "四人总预算"
+            ],
+            "evidence": "预算总共80元"
+          },
+          {
+            "field": "/fields/allowed_transport",
+            "code": "TRANSPORT_VAGUE",
+            "question": "请确认可以接受哪些交通方式。",
+            "options": [
+              "地铁",
+              "公交",
+              "打车",
+              "步行",
+              "自行车"
+            ],
+            "evidence": "交通都行"
+          },
+          {
+            "field": "/fields/taboo_tags",
+            "code": "TABOO_MISSING",
+            "question": "有没有不去的场所类型？没有可以回答无。",
+            "options": [
+              "无",
+              "射手馆",
+              "手工坊"
+            ],
+            "evidence": null
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "C03",
+      "focus": "矛盾：同一标签既接受又拒绝，时间起止颠倒",
+      "source_text": "下午五点到一点半有空，想去 gallery 但又不想去 gallery，预算80元。",
+      "draft": {
+        "schema_version": "1.0",
+        "room_date": "2026-12-05",
+        "source_text": "下午五点到一点半有空，想去 gallery 但又不想去 gallery，预算80元。",
+        "fields": {
+          "available_windows": {
+            "status": "conflict",
+            "raw_text": "下午五点到一点半有空",
+            "value": [
+              {
+                "start": "2026-12-05T17:00:00+08:00",
+                "end": "2026-12-05T13:30:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "status": "resolved",
+            "raw_text": "预算80元",
+            "value": 8000
+          },
+          "budget_basis": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "allowed_transport": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "taboo_tags": {
+            "status": "conflict",
+            "raw_text": "想去 gallery 但又不想去 gallery",
+            "value": [
+              "gallery"
+            ]
+          },
+          "must_visit_tags": {
+            "status": "conflict",
+            "raw_text": "想去 gallery",
+            "value": [
+              "gallery"
+            ]
+          },
+          "interest_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_weight": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          },
+          "walk_tolerance": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": 0
+          },
+          "declared_level": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          }
+        },
+        "issues": [
+          {
+            "field": "/fields/available_windows",
+            "code": "TIME_REVERSED",
+            "question": "结束时间早于开始时间，请确认正确的时段。",
+            "options": [
+              "13:30-17:00",
+              "13:30-18:00"
+            ],
+            "evidence": "下午五点到一点半有空"
+          },
+          {
+            "field": "/fields/taboo_tags",
+            "code": "TABOO_CONFLICT",
+            "question": " gallery 同时出现在想去和不想去中，请保留其中一项。",
+            "options": [
+              "想去 gallery",
+              "不去 gallery"
+            ],
+            "evidence": "想去 gallery 但又不想去 gallery"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "C04",
+      "focus": "日期冲突：文本说昨天，与房间日期不一致",
+      "source_text": "我昨天下午一点到五点有空，预算80元，坐地铁，没有禁忌。",
+      "draft": {
+        "schema_version": "1.0",
+        "room_date": "2026-12-05",
+        "source_text": "我昨天下午一点到五点有空，预算80元，坐地铁，没有禁忌。",
+        "fields": {
+          "available_windows": {
+            "status": "ambiguous",
+            "raw_text": "昨天下午一点到五点有空",
+            "value": null
+          },
+          "budget_cap": {
+            "status": "resolved",
+            "raw_text": "预算80元",
+            "value": 8000
+          },
+          "budget_basis": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "allowed_transport": {
+            "status": "resolved",
+            "raw_text": "坐地铁",
+            "value": [
+              "metro"
+            ]
+          },
+          "taboo_tags": {
+            "status": "resolved",
+            "raw_text": "没有禁忌",
+            "value": []
+          },
+          "must_visit_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_weight": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          },
+          "walk_tolerance": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": 0
+          },
+          "declared_level": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          }
+        },
+        "issues": [
+          {
+            "field": "/fields/available_windows",
+            "code": "DATE_CONFLICT",
+            "question": "房间出行日期是 12 月 5 日，您说的昨天是指哪一天？",
+            "options": [
+              "12月5日",
+              "12月4日"
+            ],
+            "evidence": "昨天下午一点到五点有空"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "C05",
+      "focus": "别名归一：旧值 bike 与金额含糊",
+      "source_text": "下午一点到五点，预算八十块左右，骑车过去。",
+      "draft": {
+        "schema_version": "1.0",
+        "room_date": "2026-12-05",
+        "source_text": "下午一点到五点，预算八十块左右，骑车过去。",
+        "fields": {
+          "available_windows": {
+            "status": "resolved",
+            "raw_text": "下午一点到五点",
+            "value": [
+              {
+                "start": "2026-12-05T13:00:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "status": "ambiguous",
+            "raw_text": "预算八十块左右",
+            "value": null
+          },
+          "budget_basis": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "allowed_transport": {
+            "status": "resolved",
+            "raw_text": "骑车过去",
+            "value": [
+              "bike"
+            ]
+          },
+          "taboo_tags": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "must_visit_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_weight": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          },
+          "walk_tolerance": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": 0
+          },
+          "declared_level": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          }
+        },
+        "issues": [
+          {
+            "field": "/fields/budget_cap",
+            "code": "BUDGET_UNIT_UNCLEAR",
+            "question": "预算请给一个确定的整数金额，是否以元计？",
+            "options": [
+              "80",
+              "90",
+              "100"
+            ],
+            "evidence": "预算八十块左右"
+          },
+          {
+            "field": "/fields/taboo_tags",
+            "code": "TABOO_MISSING",
+            "question": "有没有不去的场所类型？没有可以回答无。",
+            "options": [
+              "无",
+              "射手馆",
+              "手工坊"
+            ],
+            "evidence": null
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "C06",
+      "focus": "未知交通与未知标签",
+      "source_text": "下午一点到五点，坐飞毯，想去 photonic-garden。",
+      "draft": {
+        "schema_version": "1.0",
+        "room_date": "2026-12-05",
+        "source_text": "下午一点到五点，坐飞毯，想去 photonic-garden。",
+        "fields": {
+          "available_windows": {
+            "status": "resolved",
+            "raw_text": "下午一点到五点",
+            "value": [
+              {
+                "start": "2026-12-05T13:00:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "budget_basis": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "allowed_transport": {
+            "status": "ambiguous",
+            "raw_text": "坐飞毯",
+            "value": [
+              "飞毯"
+            ]
+          },
+          "taboo_tags": {
+            "status": "missing",
+            "raw_text": null,
+            "value": null
+          },
+          "must_visit_tags": {
+            "status": "ambiguous",
+            "raw_text": "想去 photonic-garden",
+            "value": [
+              "photonic-garden"
+            ]
+          },
+          "interest_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_weight": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          },
+          "walk_tolerance": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": 0
+          },
+          "declared_level": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          }
+        },
+        "issues": [
+          {
+            "field": "/fields/allowed_transport",
+            "code": "TRANSPORT_UNKNOWN",
+            "question": "飞毯不在可选交通中，请从地铁、公交、打车、步行、自行车中选择。",
+            "options": [
+              "地铁",
+              "公交",
+              "打车",
+              "步行",
+              "自行车"
+            ],
+            "evidence": "坐飞毯"
+          },
+          {
+            "field": "/fields/must_visit_tags",
+            "code": "TAG_UNKNOWN",
+            "question": "photonic-garden 不在数据字典的标签中，请确认想去的地点类型。",
+            "options": [],
+            "evidence": "想去 photonic-garden"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "C07",
+      "focus": "预算恰好等于上限 8000 分，校验通过",
+      "source_text": "下午一点半到五点，预算上限8000分含往返交通，地铁，无禁忌。",
+      "draft": {
+        "schema_version": "1.0",
+        "room_date": "2026-12-05",
+        "source_text": "下午一点半到五点，预算上限8000分含往返交通，地铁，无禁忌。",
+        "fields": {
+          "available_windows": {
+            "status": "resolved",
+            "raw_text": "下午一点半到五点",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "status": "resolved",
+            "raw_text": "预算上限8000分",
+            "value": 8000
+          },
+          "budget_basis": {
+            "status": "resolved",
+            "raw_text": "含往返交通",
+            "value": {
+              "includes_transport": true,
+              "scope": "per_person",
+              "share_rule": null
+            }
+          },
+          "allowed_transport": {
+            "status": "resolved",
+            "raw_text": "地铁",
+            "value": [
+              "metro"
+            ]
+          },
+          "taboo_tags": {
+            "status": "resolved",
+            "raw_text": "无禁忌",
+            "value": []
+          },
+          "must_visit_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_tags": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": []
+          },
+          "interest_weight": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          },
+          "walk_tolerance": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": 0
+          },
+          "declared_level": {
+            "status": "resolved",
+            "raw_text": null,
+            "value": {}
+          }
+        },
+        "issues": []
+      }
+    }
+  ]
+}
