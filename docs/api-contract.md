@@ -25,6 +25,7 @@
 | 选择候选 | `POST /rooms/{room_id}/selection` | 发起人 | 已实现 |
 | 确认同一版本 | `POST /rooms/{room_id}/confirmations` | 房间成员本人 | 已实现 |
 | 返回收集 | `POST /rooms/{room_id}/reopen` | 发起人 | 已实现 |
+| 自然语言抽取偏好草稿 | `POST /rooms/{room_id}/preferences/me/extract` | 收集阶段的房间成员本人 | 第四周口径对齐稿，待回签 |
 
 ### 2.1 建房
 
@@ -370,6 +371,259 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 | `m01` 返回收集，`m02` 实际修改预算，再发布 | 收集轮次为 `2`、偏好修订为 `5`，新批次从零票开始。旧轮次发布返回 `STALE_PLANNING_INPUT`，旧 `b01` 票返回 `STALE_CANDIDATE_BATCH`，下次选定从 `v3` 起。 |
 | 重启同一服务后用原凭证刷新 | 当前批次、票、计划版本和确认状态保持，旧请求仍按同一规则判定。 |
 
+### 2.11 自然语言抽取个人偏好草稿（第四周口径对齐稿，待回签）
+
+`POST /rooms/{room_id}/preferences/me/extract` 使用房间成员本人的 Bearer 凭证。请求体只有 `text`，去掉首尾空白后允许 1–2000 个 Unicode 字符。服务端从房间读取 `trip_date`、`timezone` 和 `collection_round`，仅在 `collecting` 阶段接受请求。
+
+抽取只向当前成员返回草稿。房间提交人数、保存的偏好、`preference_revision`、候选批次和计划版本保持原值。客户端收到响应后核对房间、成员、收集轮次和当前编辑操作，再展示草稿。用户手动补答和确认后，使用第 2.3 节保存完整表单。
+
+以下字段供 B、C 和 D 对接。`schema_version` 标识草稿结构，`extraction.mode` 为 `model` 或 `mock`。`model_version` 在模拟时为 `null`，`prompt_version` 标识所用提示版本。`request_id` 用于查运行记录，日志仅记录请求号、耗时、结果和版本等信息。
+
+- `fields` 记录每个字段的 `state`。四态为 `resolved`（已明确）、`missing`（未提及）、`ambiguous`（含糊）、`conflict`（冲突）。五个必填字段始终在 `fields` 中出现，未提及的可选字段允许省略。`resolved` 字段带有规范化的 `value`，并须经服务端规则校验；其值与 `draft` 对应字段相同。`ambiguous` 或 `conflict` 字段可带部分或矛盾的 `value`，`missing` 不带值。
+- `draft` 沿用 `PreferencesRequest` 的字段名和规范值，只包含状态为 `resolved` 的字段。未提禁忌时，`taboo_tags` 的状态为 `missing`，并返回 `TABOO_MISSING` 追问。明确无禁忌时，状态为 `resolved`，且草稿值为 `[]`。
+- `issues[].field` 用 JSON Pointer 指向字段。如 `/fields/budget_cap` 定位预算字段，`/fields/available_windows/value/0/end` 定位第一段结束时间。每条问题需包含 `field`、`code` 和 `question`，可附 `options` 和 `evidence`。交通选项用规范交通码，界面映射成对应的中文标签。证据仅取本次输入片段，字段未出现时可为 `null`，仅随本人响应返回。
+- `status=ready` 要求五个必填字段都已校验，且追问为空。`status=needs_clarification` 表示存在待回答的问题。成员仍需主动核对并保存。正式保存的错误仍沿用第 5 节的点分路径。
+
+按 B 岗草稿，“公交地铁都行”这类尚需确认的表达使用 `TRANSPORT_VAGUE`。只有逐项明确接受的交通方式才写入规范交通码。此边界待 A/B/C/D 回签。
+
+追问原因码见 [偏好草稿 JSON Schema](../schemas/preference-draft.schema.json)。
+
+| 原因码 | 适用情形 |
+| --- | --- |
+| `FIELD_MISSING` | 必填字段整项缺失 |
+| `TIME_INCOMPLETE` | 只给出时间窗的一端，或起止时间不明确 |
+| `TIME_REVERSED` | 结束时间早于或等于开始时间 |
+| `DATE_CONFLICT` | 文本日期与房间日期不一致 |
+| `BUDGET_UNIT_UNCLEAR` | 金额单位不明确 |
+| `BUDGET_SCOPE_UNCLEAR` | 未确认是个人上限且包含往返交通 |
+| `TRANSPORT_VAGUE` | 交通方式未明确，例如交通都行 |
+| `TRANSPORT_UNKNOWN` | 有无法映射到码表的交通方式 |
+| `TABOO_MISSING` | 未提及禁忌 |
+| `TABOO_CONFLICT` | 禁忌与必去标签冲突 |
+| `TAG_UNKNOWN` | 有无法映射到标签表的词 |
+
+**样例一 · 完整输入**
+
+请求使用演示房间 `r-demo`，房间日期为北京时间 2026 年 12 月 5 日。
+
+```json
+{
+  "text": "12月5日下午1点半到5点有空。每人最多80元，包含来回交通。可以坐公交或步行，没有地点禁忌。"
+}
+```
+
+`200 OK`
+
+```json
+{
+  "request_id": "extract-demo-01",
+  "schema_version": "preference-draft-v1",
+  "status": "ready",
+  "context": {
+    "room_id": "r-demo",
+    "member_id": "m01",
+    "trip_date": "2026-12-05",
+    "timezone": "Asia/Shanghai",
+    "collection_round": 1
+  },
+  "extraction": {
+    "mode": "mock",
+    "model_version": null,
+    "prompt_version": "preference-extract-v1"
+  },
+  "fields": {
+    "available_windows": {
+      "state": "resolved",
+      "value": [
+        {
+          "start": "2026-12-05T13:30:00+08:00",
+          "end": "2026-12-05T17:00:00+08:00"
+        }
+      ]
+    },
+    "budget_cap": {
+      "state": "resolved",
+      "value": 8000
+    },
+    "budget_basis": {
+      "state": "resolved",
+      "value": {
+        "includes_transport": true,
+        "scope": "per_person",
+        "share_rule": null
+      }
+    },
+    "allowed_transport": {
+      "state": "resolved",
+      "value": [
+        "bus",
+        "walk"
+      ]
+    },
+    "taboo_tags": {
+      "state": "resolved",
+      "value": []
+    }
+  },
+  "draft": {
+    "available_windows": [
+      {
+        "start": "2026-12-05T13:30:00+08:00",
+        "end": "2026-12-05T17:00:00+08:00"
+      }
+    ],
+    "budget_cap": 8000,
+    "budget_basis": {
+      "includes_transport": true,
+      "scope": "per_person",
+      "share_rule": null
+    },
+    "allowed_transport": [
+      "bus",
+      "walk"
+    ],
+    "taboo_tags": []
+  },
+  "issues": []
+}
+```
+
+**样例二 · 需要追问**
+
+```json
+{
+  "text": "下午一点半到五点有空，预算80元，交通都行。"
+}
+```
+
+`200 OK`
+
+```json
+{
+  "request_id": "extract-demo-02",
+  "schema_version": "preference-draft-v1",
+  "status": "needs_clarification",
+  "context": {
+    "room_id": "r-demo",
+    "member_id": "m02",
+    "trip_date": "2026-12-05",
+    "timezone": "Asia/Shanghai",
+    "collection_round": 1
+  },
+  "extraction": {
+    "mode": "mock",
+    "model_version": null,
+    "prompt_version": "preference-extract-v1"
+  },
+  "fields": {
+    "available_windows": {
+      "state": "resolved",
+      "value": [
+        {
+          "start": "2026-12-05T13:30:00+08:00",
+          "end": "2026-12-05T17:00:00+08:00"
+        }
+      ]
+    },
+    "budget_cap": {
+      "state": "resolved",
+      "value": 8000
+    },
+    "budget_basis": {
+      "state": "ambiguous"
+    },
+    "allowed_transport": {
+      "state": "ambiguous"
+    },
+    "taboo_tags": {
+      "state": "missing"
+    }
+  },
+  "draft": {
+    "available_windows": [
+      {
+        "start": "2026-12-05T13:30:00+08:00",
+        "end": "2026-12-05T17:00:00+08:00"
+      }
+    ],
+    "budget_cap": 8000
+  },
+  "issues": [
+    {
+      "field": "/fields/budget_basis",
+      "code": "BUDGET_SCOPE_UNCLEAR",
+      "question": "80 元是您个人的预算上限吗？是否包含来回交通？",
+      "evidence": "预算80元"
+    },
+    {
+      "field": "/fields/allowed_transport",
+      "code": "TRANSPORT_VAGUE",
+      "question": "您可以接受地铁、公交、打车、步行和自行车中的哪些方式？",
+      "options": [
+        "metro",
+        "bus",
+        "taxi",
+        "walk",
+        "bicycle"
+      ],
+      "evidence": "交通都行"
+    },
+    {
+      "field": "/fields/taboo_tags",
+      "code": "TABOO_MISSING",
+      "question": "有什么类型的地点您不愿意去？如果没有，请确认没有地点禁忌。",
+      "evidence": null
+    }
+  ]
+}
+```
+
+**边界示例 · 时间冲突**
+
+“12 月 5 日下午五点开始、下午一点半结束”使 `fields.available_windows.state=conflict`，草稿省略该字段。追问示例如下。
+
+```json
+{
+  "field": "/fields/available_windows/value/0/end",
+  "code": "TIME_REVERSED",
+  "question": "结束时间必须晚于开始时间，请确认正确的起止时间。",
+  "evidence": "下午五点开始、下午一点半结束"
+}
+```
+
+**样例三 · 抽取服务暂时不可用**
+
+再次提交样例一的请求时，若本轮上游调用超时，返回 `503 EXTRACTION_UNAVAILABLE`。客户端保留输入，可重试或切换手填。`details.reason` 还可为 `rate_limited`、`invalid_output` 或 `provider_unavailable`。
+
+```json
+{
+  "error": {
+    "code": "EXTRACTION_UNAVAILABLE",
+    "message": "暂时无法抽取，请稍后重试或手动填写。",
+    "details": {
+      "request_id": "extract-demo-03",
+      "reason": "timeout"
+    }
+  }
+}
+```
+
+无效凭证、跨房间凭证和空白或超长文本分别沿用 `401 MEMBER_TOKEN_INVALID`、`403 FORBIDDEN` 和 `422 INVALID_INPUT`。房间已结束收集时返回 `409 INVALID_PHASE`。若调用期间重新开始收集，返回 `409 STALE_COLLECTION_ROUND`，`details` 包含 `request_id`、`requested_collection_round` 和 `current_collection_round`，客户端刷新快照后可用保留的文字重新抽取。
+
+```json
+{
+  "error": {
+    "code": "STALE_COLLECTION_ROUND",
+    "message": "房间已进入新的收集轮次，请刷新后重新抽取。",
+    "details": {
+      "request_id": "extract-demo-04",
+      "requested_collection_round": 1,
+      "current_collection_round": 2
+    }
+  }
+}
+```
+
 ## 3. 预留流程与变更接口
 
 开始行程和降雨变更是锁定之后的预留流程。开始行程成功时返回更新后的房间快照。第三周从发布到锁定的路径见第 2 节。
@@ -575,11 +829,13 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 | 409 | `VOTES_PENDING` | 选定时票数未达 4/4。`details` 带 `voted_count` 和 `required_count`，刷新投票进度。 |
 | 409 | `STALE_PLANNING_INPUT` | 规划输入在请求前或计算期间更新。`details` 带 `requested` 和 `current`，两者各含 `collection_round` 和 `preference_revision`。若两者相同，表示数据或算法在计算期间更新。刷新后按当前资料发布。 |
 | 409 | `STALE_CANDIDATE_BATCH` | 批次已过期。`details` 带 `requested_candidate_batch_id` 和 `current_candidate_batch_id`，当前无批次时后者为 `null`。刷新后查看新批次。 |
+| 409 | `STALE_COLLECTION_ROUND` | 抽取期间已返回收集并进入新轮次。`details` 带 `request_id`、`requested_collection_round` 和 `current_collection_round`。刷新房间后可用保留的原文重新抽取。 |
 | 409 | `STALE_PLAN_VERSION` / `PREVIEW_INACTIVE` | 刷新当前版本，重新阅读并确认；变更需重新预览。 |
 | 409 | `IDEMPOTENCY_CONFLICT` | 原幂等键与不同请求冲突；确认建立新操作后使用新键。 |
 | 422 | `INVALID_INPUT` | 使用 `details.fields` 中的 `field` 和 `message` 定位表单错误，修正后可重试。例如 `{"fields":[{"field":"allowed_transport","message":"请至少选择一种可接受的交通方式。"}]}`。 |
 | 503 | `STORAGE_BUSY` | 参考 `Retry-After` 稍后重试，保留当前表单及建房或加入的原请求键。 |
 | 503 | `PLANNING_UNAVAILABLE` | 规划器暂时不可用。保留已提交资料，刷新后可重新发布。 |
+| 503 | `EXTRACTION_UNAVAILABLE` | 抽取上游超时、限流、不可用或返回无效结构。保留原文并允许重试或切换手填。`details` 带 `request_id` 和 `reason`。 |
 
 保存个人偏好时，`allowed_transport: []` 和缺失 `budget_basis` 均返回 `422 INVALID_INPUT`。嵌套字段用点分路径，例如 `available_windows.0.end`。两项错误同时发生的示例如下。
 
