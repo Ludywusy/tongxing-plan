@@ -35,6 +35,8 @@ POI_TAGS = "tags"
 POI_CATEGORY = "category"
 POI_INDOOR = "indoor"
 POI_OPEN = "opening_hours"
+POI_LAST_ADMISSION = "admission_cutoff"
+POI_OPEN_WEEKDAYS = "opening_weekdays"
 POI_VISIT = "visit_duration_minutes"
 POI_COST = "cost_cents"
 EDGE_FROM = "from_id"
@@ -42,6 +44,8 @@ EDGE_TO = "to_id"
 EDGE_MODE = "mode"
 EDGE_MIN = "duration_minutes"
 EDGE_COST = "travel_cost_cents"
+EDGE_MEMBER_COSTS = "travel_cost_per_member_cents"
+EDGE_VALIDITY = "validity"
 
 MEMBER_ID = "member_id"
 INTEREST_WEIGHT = "interest_weight"
@@ -199,6 +203,8 @@ def _tags_of(poi: Poi) -> list[str]:
 def _at(value: Any, day: date) -> datetime:
     """把 '09:00' 或带偏移的 ISO 串变成 +08:00 的绝对时刻。"""
     if isinstance(value, str) and len(value) <= 5 and ":" in value:
+        if value == "24:00":
+            return datetime.combine(day + timedelta(days=1), clock_time(0), tzinfo=TZ)
         hour, minute = value.split(":")
         return datetime.combine(day, clock_time(int(hour), int(minute)), tzinfo=TZ)
     return parse_time(value)
@@ -394,6 +400,8 @@ def build_trip(
     route: Sequence[str],
     fixture: Fixture,
     start: datetime,
+    *,
+    planning_window: Window | None = None,
 ) -> tuple[Trip | None, list[PrecheckIssue], list[str]]:
     """一条路线 -> 完整行程；返回 (trip, issues, tags)，组装失败时 trip 为 None。"""
     edges, issues = _edge_index(dataset)
@@ -414,7 +422,7 @@ def build_trip(
     cid = _stable_id(dataset, route, start)
     nodes: list[Node] = []
     cursor = start
-    per_head = 0
+    costs = dict.fromkeys(REQUIRED_MEMBER_IDS, 0)
     tags: list[str] = []
     seq = 0
 
@@ -436,17 +444,20 @@ def build_trip(
                 and isinstance(edge.get(EDGE_MODE), str)
                 and edge[EDGE_MODE].strip()
             ):
-                return edge
+                validity = edge.get(EDGE_VALIDITY)
+                end = cursor + timedelta(minutes=edge[EDGE_MIN])
+                if validity is None or validity[0] <= cursor and end <= validity[1]:
+                    return edge
         issues.append(_issue(
             ISSUE_UNKNOWN_FIELD,
             f"{frm}->{to}",
-            f"{frm}->{to} 耗时/费用/方式未知，不能按 0 处理",
+            f"{frm}->{to} 缺当前时段内可用的耗时、费用或交通方式",
         ))
         return None
 
     def transit(edge: Edge) -> None:
         """把一个交通段排进时间轴。"""
-        nonlocal cursor, per_head, seq
+        nonlocal cursor, seq
         seq += 1
         end = cursor + timedelta(minutes=int(edge[EDGE_MIN]))
         nodes.append({
@@ -456,12 +467,14 @@ def build_trip(
             "kind": "transit",
             "transport": edge[EDGE_MODE],
         })
-        per_head += int(edge[EDGE_COST])
+        fares = edge.get(EDGE_MEMBER_COSTS)
+        for mid in REQUIRED_MEMBER_IDS:
+            costs[mid] += fares[mid] if fares is not None else edge[EDGE_COST]
         cursor = end
 
     def activity(poi: Poi) -> bool:
         """把一个活动排进时间轴；任何未知值都不按 0 处理。"""
-        nonlocal cursor, per_head, seq
+        nonlocal cursor, seq
         pid = str(poi[POI_ID])
         visit, cost = poi.get(POI_VISIT), poi.get(POI_COST)
         if not _nonneg_int(visit) or visit == 0 or not _nonneg_int(cost):
@@ -480,7 +493,13 @@ def build_trip(
             ))
             return False
         end = cursor + timedelta(minutes=int(visit))
-        if not any(ws <= cursor and end <= we for ws, we in opening):
+        last_admission = poi.get(POI_LAST_ADMISSION)
+        weekdays = poi.get(POI_OPEN_WEEKDAYS)
+        if (
+            (weekdays is not None and day.isoweekday() not in weekdays)
+            or (last_admission is not None and cursor >= _at(last_admission, day))
+            or not any(ws <= cursor and end <= we for ws, we in opening)
+        ):
             issues.append(_issue(
                 ISSUE_OUTSIDE_OPENING,
                 pid,
@@ -501,10 +520,11 @@ def build_trip(
             "start": cursor.isoformat(),
             "end": end.isoformat(),
             "kind": "activity",
-            "place_tag": poi_tags[0],
+            "place_tag": poi.get(POI_CATEGORY) or poi_tags[0],
             "indoor": bool(poi.get(POI_INDOOR, False)),
         })
-        per_head += int(cost)
+        for mid in REQUIRED_MEMBER_IDS:
+            costs[mid] += cost
         tags.extend(poi_tags)
         cursor = end
         return True
@@ -533,9 +553,14 @@ def build_trip(
     transit(last)
 
     common = _common_or_empty(fixture)
-    if common and not any(ws <= start and cursor <= we for ws, we in common):
+    if planning_window is None and common and not any(ws <= start and cursor <= we for ws, we in common):
         issues.append(_issue(
             ISSUE_BEYOND_COMMON, "window", "返程完成时间超出四人共同可用窗"
+        ))
+        return None, issues, []
+    if planning_window is not None and cursor > planning_window[1]:
+        issues.append(_issue(
+            ISSUE_BEYOND_COMMON, "window", "返程完成时间超出演示数据有效时段"
         ))
         return None, issues, []
 
@@ -547,7 +572,7 @@ def build_trip(
     trip: Trip = {
         "candidate_id": cid,
         "window": window,
-        "cost_per_member": {mid: per_head for mid in REQUIRED_MEMBER_IDS},
+        "cost_per_member": costs,
         "nodes": nodes,
     }
     return trip, issues, sorted(set(tags))
@@ -620,7 +645,7 @@ def score(row: Mapping[str, Any], fixture: Fixture) -> ScoreBreakdown:
     notes = [
         "覆盖分为 interest_weight 与候选标签的代理值，不等于真实满意度。",
         "权重口径与 POI 字段清单未回签，取 fixture.interest_weight 现算。",
-        "金额为整数分，未做元/分换算与按组分摊。",
+        "金额为整数分，逐人费用按各段交通和活动开销累计。",
     ]
     if any(item["neutral"] for item in per_member.values()):
         notes.append("有成员未填有效兴趣，按中性值 1/2 计入并标记。")
@@ -777,7 +802,7 @@ def _boundary_notes(dataset: Dataset) -> list[str]:
     notes = [
         "只提供纯计算入口；房间权限、阶段与写入校验由服务端负责。",
         "候选仅由四份完整个人提交生成，不以共同时间、交通交集或最小预算汇总替代。",
-        "费用为人民币整数分，含往返交通与已声明活动开销，未做元/分换算与按组分摊。",
+        "费用为人民币整数分，含往返交通与已声明活动开销。",
         "覆盖分为 interest_weight 与候选标签的代理值，不等于真实满意度。",
         "天气数据未接入，比较卡不生成天气标记。",
         "计票、推荐、批次与版本失效未实现，待接口契约回签后补。",
@@ -818,6 +843,28 @@ def _empty_result(
     }
 
 
+def _route_row(
+    dataset: Dataset,
+    route: Sequence[str],
+    fixture: Fixture,
+    windows: Sequence[Window],
+    planning_window: Window | None,
+) -> CandidateRow:
+    fallback = None
+    for start, end in windows:
+        trip, issues, tags = build_trip(
+            dataset, route, fixture, start, planning_window=planning_window
+        )
+        cid = trip["candidate_id"] if trip else _stable_id(dataset, route, start)
+        row = _make_row(cid, route, trip, issues, tags)
+        if trip is not None and parse_time(trip["window"]["end"]) <= end:
+            return row
+        if fallback is None or (fallback["trip"] is None and trip is not None):
+            fallback = row
+    assert fallback is not None
+    return fallback
+
+
 def plan(
     fixture: Fixture,
     dataset: Dataset,
@@ -825,6 +872,7 @@ def plan(
     max_stops: int = 2,
     max_routes: int = 24,
     top_n: int = TOP_N,
+    planning_window: Window | None = None,
 ) -> BaselineResult:
     """统一入口：四份完整个人提交 -> 候选、整程硬过滤、群体评分与稳定排序。"""
     limits = {"max_stops": max_stops, "max_routes": max_routes, "top_n": top_n}
@@ -833,12 +881,22 @@ def plan(
         return _empty_result(
             fixture, dataset, "四人无共同可用时间或成员资料不全。", limits
         )
-    start = common[0][0]
-    rows: list[CandidateRow] = []
-    for route in routes(dataset, max_stops, max_routes):
-        trip, issues, tags = build_trip(dataset, route, fixture, start)
-        cid = trip["candidate_id"] if trip else _stable_id(dataset, route, start)
-        rows.append(_make_row(cid, route, trip, issues, tags))
+    windows = common[:1]
+    if planning_window is not None:
+        valid_from, valid_until = planning_window
+        windows = []
+        for window_start, window_end in common:
+            start, end = max(window_start, valid_from), min(window_end, valid_until)
+            if start < end:
+                windows.append((start.astimezone(valid_from.tzinfo), end))
+        if not windows:
+            return _empty_result(
+                fixture, dataset, "四人共同可用时间与演示数据有效时段无交集。", limits
+            )
+    rows = [
+        _route_row(dataset, route, fixture, windows, planning_window)
+        for route in routes(dataset, max_stops, max_routes)
+    ]
     hard_filter(fixture, rows)
     for row in rows:
         _score_row(row, fixture, dataset)
@@ -849,7 +907,7 @@ def plan(
         "fixture_version": str(fixture.get("fixture_version", "unversioned")),
         "baseline_version": BASELINE_VERSION,
         "scoring_version": SCORING_VERSION,
-        "departure": start.isoformat(),
+        "departure": windows[0][0].isoformat(),
         "limits": limits,
         "explored": len(rows),
         "feasible": sum(1 for r in rows if r["status"] == Status.FEASIBLE.value),

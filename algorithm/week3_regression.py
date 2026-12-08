@@ -19,6 +19,7 @@ from algorithm.conflict_detector import (
     Status,
     detect_resolved,
     fingerprint,
+    parse_time,
 )
 from core.transport_codes import normalize_transport
 from algorithm.decision import (
@@ -403,7 +404,7 @@ def load_package(root: str | Path) -> Package:
     }
 
 
-def adapt_dataset(package: Mapping[str, Any]) -> Dataset:
+def adapt_dataset(package: Mapping[str, Any], *, include_group_fares: bool = False) -> Dataset:
     """把数据包的事实层与演示层映射成规划器认识的地点与有向边。"""
     poi_doc = package["poi"]
     travel_doc = package["travel_times"]
@@ -437,6 +438,8 @@ def adapt_dataset(package: Mapping[str, Any]) -> Dataset:
                 "start": window["opens"],
                 "end": window["closes"],
             },
+            "admission_cutoff": window.get("admission_cutoff"),
+            "opening_weekdays": item["opening"].get("weekdays"),
             "visit_duration_minutes": demo["duration_minutes"],
             "cost_cents": cost,
             "is_mock": True,
@@ -453,16 +456,24 @@ def adapt_dataset(package: Mapping[str, Any]) -> Dataset:
             continue
         if not isinstance(fare, int) or isinstance(fare, bool):
             continue
-        if demo.get("fare_basis") == "group_total":
+        basis = demo.get("fare_basis")
+        if basis == "group_total" and not include_group_fares:
             continue
-        edges.append({
+        edge = {
             "from_id": segment["from_id"],
             "to_id": segment["to_id"],
             "mode": segment["mode"],
             "duration_minutes": minutes,
             "travel_cost_cents": fare,
             "is_mock": True,
-        })
+        }
+        if include_group_fares:
+            if basis not in {"per_person", "group_total"}:
+                continue
+            edge["validity"] = (parse_time(demo["valid_from"]), parse_time(demo["valid_until"]))
+            if basis == "group_total":
+                edge["travel_cost_per_member_cents"] = split_cost(fare, basis, REQUIRED_MEMBER_IDS)
+        edges.append(edge)
     return {
         "version": str(poi_doc["data_version"]),
         "origin": {"id": poi_doc["origin"]["id"]},

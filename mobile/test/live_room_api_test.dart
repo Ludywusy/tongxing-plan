@@ -11,7 +11,7 @@ const _python = String.fromEnvironment('ROOM_PYTHON');
 
 void main() {
   test(
-    'four independent API clients agree before and after a real service restart',
+    'four clients publish, vote, confirm and recover a locked plan after restart',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'tongxing-room-live-',
@@ -20,6 +20,7 @@ void main() {
       final port = socket.port;
       await socket.close();
       final client = http.Client();
+      final memberClients = List.generate(4, (_) => http.Client());
       final base = 'http://127.0.0.1:$port/api/v0.1';
       Process? process;
       Future<void> stop() async {
@@ -65,12 +66,12 @@ void main() {
         await start();
         final apis = List.generate(
           4,
-          (_) => RoomApiClient(client: client, baseUrl: base),
+          (i) => RoomApiClient(client: memberClients[i], baseUrl: base),
         );
         final create = {
           'room_name': 'Synthetic API regression',
           'display_name': 'A',
-          'trip_date': '2026-11-28',
+          'trip_date': '2026-12-05',
           'timezone': 'Asia/Shanghai',
         };
         final room = await apis.first.createRoom(create, 'live-create');
@@ -144,6 +145,10 @@ void main() {
           expect(snapshot, before.first);
           expect((snapshot['summary'] as Map)['common_allowed_transport'], [
             'bicycle',
+            'metro',
+            'bus',
+            'taxi',
+            'walk',
           ]);
           expect((snapshot['summary'] as Map)['min_budget_cap'], 8000);
         }
@@ -163,9 +168,23 @@ void main() {
             isA<RoomApiException>().having((e) => e.statusCode, 'status', 422),
           ),
         );
+        final locked = await _verifyDecisions(apis, members);
+        final beforeRestart = await snapshots();
         await stop();
         await start();
-        expect(await snapshots(), before);
+        expect(await snapshots(), beforeRestart);
+        for (var i = 0; i < 4; i++) {
+          final member = members[i];
+          final restored = await apis[i].getSnapshot(
+            member.roomId,
+            member.memberToken,
+          );
+          expect(restored.decision!.locked!.candidateId, locked.candidateId);
+          expect(restored.decision!.locked!.version, locked.version);
+          expect(restored.decision!.voting!.mine, locked.candidateId);
+          expect(restored.decision!.confirmed,
+              members.map((m) => m.memberId).toSet());
+        }
         expect(await apis.first.createRoom(create, 'live-create'), room);
         for (var i = 1; i < 4; i++) {
           final replay = await apis[i].joinRoom(joins[i - 1], 'live-join-$i');
@@ -174,6 +193,9 @@ void main() {
       } finally {
         await stop();
         client.close();
+        for (final memberClient in memberClients) {
+          memberClient.close();
+        }
         await directory.delete(recursive: true);
       }
     },
@@ -182,16 +204,179 @@ void main() {
   );
 }
 
+Future<RoomPlan> _verifyDecisions(
+  List<RoomApiClient> apis,
+  List<RoomIdentity> members,
+) async {
+  Future<RoomSnapshot> read(int i) =>
+      apis[i].getSnapshot(members[i].roomId, members[i].memberToken);
+
+  Future<RoomDecision> send(
+    int i,
+    RoomDecisionAction action,
+    Map<String, dynamic> payload,
+  ) async =>
+      (await apis[i].writeDecision(members[i], action, payload)).decision!;
+
+  Map<String, dynamic> publishInput(RoomDecision decision) => {
+        'collection_round': decision.collectionRound,
+        'preference_revision': decision.preferenceRevision,
+      };
+
+  Map<String, dynamic> voteInput(String batchId, String candidateId) => {
+        'candidate_batch_id': batchId,
+        'candidate_id': candidateId,
+      };
+
+  Map<String, dynamic> confirmInput(RoomPlan plan) => {
+        'candidate_id': plan.candidateId,
+        'version': plan.version,
+      };
+
+  final initial = (await read(0)).decision!;
+  final firstPublish = publishInput(initial);
+  final published = await send(0, RoomDecisionAction.publish, firstPublish);
+  final firstBatch = published.batch!;
+  expect(firstBatch.plannerVersion, startsWith('planner-baseline-'));
+  expect(firstBatch.datasetVersion, 'lzu-poi-1.0.0');
+  final feasible =
+      published.candidates.where((c) => c.status == 'feasible').toList();
+  expect(feasible, hasLength(firstBatch.feasibleCount));
+  expect(feasible.length, greaterThanOrEqualTo(2));
+  final first = feasible[0];
+  final second = feasible[1];
+  expect(first.source['is_mock'], true);
+  expect(first.title, matches(RegExp(r'[\u4E00-\u9FFF]')));
+  expect(first.costs.keys.toSet(), members.map((m) => m.memberId).toSet());
+  expect(first.costs.values.fold<int>(0, (total, cost) => total + cost!),
+      first.teamCost);
+  expect(first.score!['group_score'], isA<num>());
+  for (var i = 1; i < 4; i++) {
+    final decision = (await read(i)).decision!;
+    expect(decision.batch!.id, firstBatch.id);
+    expect(decision.candidates.map((candidate) => candidate.id),
+        published.candidates.map((candidate) => candidate.id));
+  }
+  final firstVote = voteInput(firstBatch.id, first.id);
+  final secondVote = voteInput(firstBatch.id, second.id);
+  final firstSelection = {...firstVote, 'expected_plan_version': null};
+  await expectLater(
+    send(0, RoomDecisionAction.select, firstSelection),
+    _roomConflict('VOTES_PENDING'),
+  );
+  for (var i = 0; i < 4; i++) {
+    final vote =
+        await send(i, RoomDecisionAction.vote, i < 2 ? firstVote : secondVote);
+    expect(vote.voting!.votedCount, i + 1);
+    expect(vote.voting!.mine, i < 2 ? first.id : second.id);
+  }
+  final repeatedVote = await send(0, RoomDecisionAction.vote, firstVote);
+  expect(repeatedVote.voting!.votedCount, 4);
+  expect(repeatedVote.voting!.counts[first.id], 2);
+  final changedVote = await send(0, RoomDecisionAction.vote, secondVote);
+  expect(changedVote.voting!.votedCount, 4);
+  expect(changedVote.voting!.counts[first.id], 1);
+  expect(changedVote.voting!.counts[second.id], 3);
+  expect(changedVote.voting!.recommended, second.id);
+
+  final selected = await send(0, RoomDecisionAction.select, firstSelection);
+  final firstPlan = selected.selected!;
+  expect(firstPlan.candidateId, first.id);
+  expect(selected.voting!.status, 'frozen');
+  final confirmed =
+      await send(0, RoomDecisionAction.confirm, confirmInput(firstPlan));
+  expect(confirmed.confirmed, {members[0].memberId});
+  final repeated =
+      await send(0, RoomDecisionAction.confirm, confirmInput(firstPlan));
+  expect(repeated.confirmed, confirmed.confirmed);
+  expect(repeated.locked, isNull);
+
+  final reselected = await send(0, RoomDecisionAction.select, {
+    ...secondVote,
+    'expected_plan_version': firstPlan.version,
+  });
+  final secondPlan = reselected.selected!;
+  expect(secondPlan.candidateId, second.id);
+  expect(secondPlan.version, isNot(firstPlan.version));
+  expect(reselected.confirmed, isEmpty);
+  await expectLater(
+    send(1, RoomDecisionAction.confirm, confirmInput(firstPlan)),
+    _roomConflict('STALE_PLAN_VERSION'),
+  );
+  final reopened = await send(0, RoomDecisionAction.reopen, {
+    'candidate_batch_id': firstBatch.id,
+  });
+  expect(reopened.collectionRound, published.collectionRound + 1);
+  expect(reopened.preferenceRevision, published.preferenceRevision);
+  expect(reopened.batch, isNull);
+  expect(reopened.selected, isNull);
+  await apis[1].savePreferences(
+    members[1].roomId,
+    members[1].memberToken,
+    _preferences('bicycle', 8400),
+  );
+  await expectLater(
+    send(0, RoomDecisionAction.publish, firstPublish),
+    _roomConflict('STALE_PLANNING_INPUT'),
+  );
+  final updated = (await read(0)).decision!;
+  expect(updated.preferenceRevision, initial.preferenceRevision + 1);
+  final republished =
+      await send(0, RoomDecisionAction.publish, publishInput(updated));
+  final secondBatch = republished.batch!;
+  expect(secondBatch.id, isNot(firstBatch.id));
+  expect(republished.voting!.votedCount, 0);
+  await expectLater(
+    send(0, RoomDecisionAction.vote, firstVote),
+    _roomConflict('STALE_CANDIDATE_BATCH'),
+  );
+  final newCandidate = republished.candidates
+      .firstWhere((candidate) => candidate.status == 'feasible');
+  final newVote = voteInput(secondBatch.id, newCandidate.id);
+  for (var i = 0; i < 4; i++) {
+    await send(i, RoomDecisionAction.vote, newVote);
+  }
+  final finalSelection = await send(0, RoomDecisionAction.select, {
+    ...newVote,
+    'expected_plan_version': null,
+  });
+  final finalPlan = finalSelection.selected!;
+  expect(finalPlan.version, isNot(secondPlan.version));
+  await expectLater(
+    send(2, RoomDecisionAction.confirm, confirmInput(secondPlan)),
+    _roomConflict('STALE_PLAN_VERSION'),
+  );
+  for (var i = 0; i < 4; i++) {
+    final progress =
+        await send(i, RoomDecisionAction.confirm, confirmInput(finalPlan));
+    expect(progress.confirmed.length, i + 1);
+    expect(progress.requiredConfirmations, 4);
+    if (i < 3) {
+      expect(progress.locked, isNull);
+    } else {
+      expect(progress.locked!.candidateId, finalPlan.candidateId);
+      expect(progress.locked!.version, finalPlan.version);
+    }
+  }
+  return finalPlan;
+}
+
+Matcher _roomConflict(String code) => throwsA(
+      isA<RoomApiException>()
+          .having((exception) => exception.statusCode, 'status', 409)
+          .having((exception) => exception.code, 'code', code),
+    );
+
 Map<String, dynamic> _preferences(String transport, int budget) => {
-  'available_windows': [
-    {'start': '2026-11-28T05:00:00Z', 'end': '2026-11-28T17:00:00+08:00'},
-  ],
-  'budget_cap': budget,
-  'budget_basis': {
-    'includes_transport': true,
-    'scope': 'per_person',
-    'share_rule': null,
-  },
-  'allowed_transport': [transport],
-  'taboo_tags': [],
-};
+      'available_windows': [
+        {'start': '2026-12-05T05:30:00Z', 'end': '2026-12-05T17:00:00+08:00'},
+      ],
+      'budget_cap': budget,
+      'budget_basis': {
+        'includes_transport': true,
+        'scope': 'per_person',
+        'share_rule': null,
+      },
+      'allowed_transport': [transport, 'metro', 'bus', 'taxi', 'walk'],
+      'taboo_tags': [],
+    };
