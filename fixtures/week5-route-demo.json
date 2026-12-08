@@ -1,0 +1,49 @@
+{
+  "fixture_version": "week5-route-0.1.0",
+  "data_version": "lzu-poi-1.0.0",
+  "route_id": "r02",
+  "mode": "offline_simulated",
+  "timezone": "Asia/Shanghai",
+  "room_date": "2026-12-05",
+  "valid_from": "2026-12-05T13:30:00+08:00",
+  "return_by": "2026-12-05T17:00:00+08:00",
+  "origin_id": "campus-lzu-chengguan-west",
+  "return_to_id": "campus-lzu-chengguan-west",
+  "map": {
+    "mode": "ordered_node_schematic",
+    "has_verified_coordinates": false,
+    "label": "路线示意：连线和耗时均非实测导航",
+    "node_order": ["campus-lzu-chengguan-west", "poi-lanzhou-museum", "poi-library-east", "campus-lzu-chengguan-west"]
+  },
+  "estimation": {
+    "transport_includes": "各段模拟分钟为门到门整体占位，含必要步行、等候及换乘的合计假设；没有实测分项，不另加同一费用或时间。",
+    "not_included": "没有为预约、安检、额外排队、用餐、讲解或购物单列分钟及金额。",
+    "actual_data": "付费交通实际耗时和票价未知；步行不购票。由 data/sources.json 回查来源支持的范围及查阅日期，公开出处不等于授权或当日可用。"
+  },
+  "timeline": [
+    {"id":"t04a","kind":"transport","from_id":"campus-lzu-chengguan-west","to_id":"poi-lanzhou-museum","mode":"metro","start":"13:30","end":"13:48","minutes":18,"amount_cents":200,"basis":"per_person","time_status":"simulated","cost_status":"simulated","actual_duration_minutes":null,"actual_cost_cents":null,"actual_cost_status":"unknown","source_ids":["demo-model","metro"]},
+    {"id":"poi-lanzhou-museum","kind":"visit","start":"13:48","end":"14:48","minutes":60,"amount_cents":0,"basis":"per_person","time_status":"simulated","cost_status":"confirmed_free","opening_status":"simulated","source_ids":["demo-model","city-museum","river"]},
+    {"id":"t05a","kind":"transport","from_id":"poi-lanzhou-museum","to_id":"poi-library-east","mode":"bus","start":"14:48","end":"15:08","minutes":20,"amount_cents":200,"basis":"per_person","time_status":"simulated","cost_status":"simulated","actual_duration_minutes":null,"actual_cost_cents":null,"actual_cost_status":"unknown","source_ids":["demo-model"]},
+    {"id":"poi-library-east","kind":"visit","start":"15:08","end":"15:53","minutes":45,"amount_cents":0,"basis":"per_person","time_status":"simulated","cost_status":"confirmed_free","opening_status":"regular_reference","source_ids":["demo-model","library-east","library-service"]},
+    {"id":"t06a","kind":"transport","from_id":"poi-library-east","to_id":"campus-lzu-chengguan-west","mode":"walk","start":"15:53","end":"16:21","minutes":28,"amount_cents":0,"basis":"per_person","time_status":"simulated","cost_status":"not_applicable","actual_duration_minutes":null,"actual_cost_cents":0,"actual_cost_status":"not_applicable","source_ids":["demo-model"]}
+  ],
+  "expected": {
+    "returned_at": "2026-12-05T16:21:00+08:00",
+    "total_minutes": 171,
+    "transport_minutes": 66,
+    "activity_minutes": 105,
+    "budget_cap_cents": {"m01":8000,"m02":9000,"m03":10000,"m04":12000},
+    "personal_cost_cents": {"m01":400,"m02":400,"m03":400,"m04":400},
+    "group_cost_cents": 1600
+  },
+  "shared_cost_regression": {
+    "route_id": "r03",
+    "segment_id": "t08a",
+    "basis": "group_total",
+    "status": "simulated",
+    "amount_cents": 2401,
+    "allocated_cents": {"m01":601,"m02":600,"m03":600,"m04":600},
+    "route_personal_cost_cents": {"m01":1501,"m02":1500,"m03":1500,"m04":1500},
+    "route_group_cost_cents": 6001
+  }
+}
