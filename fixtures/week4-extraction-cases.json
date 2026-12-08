@@ -1,0 +1,1727 @@
+{
+  "version": "d-extraction-0.1.0",
+  "annotation_status": "draft_pending_B",
+  "context": {
+    "room_date": "2026-12-05",
+    "timezone": "Asia/Shanghai"
+  },
+  "cases": [
+    {
+      "id": "D04-01",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "normal",
+      "text": "下午一点半到五点都有空。每人最多 80 元，含往返交通。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": ""
+      }
+    },
+    {
+      "id": "D04-02",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "missing",
+      "text": "下午两点有空。每人最多 80 元，含往返交通。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "missing"
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "available_windows"
+        ],
+        "note": "已知开始 14:00，缺结束时间。"
+      }
+    },
+    {
+      "id": "D04-03",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "ambiguous",
+      "text": "下午一点半到五点都有空。一共 80 元。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "ambiguous"
+          },
+          "budget_basis": {
+            "state": "ambiguous"
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_basis"
+        ],
+        "note": "提及 8000 分；追问按人还是按组、是否含往返，不当作个人上限。"
+      }
+    },
+    {
+      "id": "D04-04",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "boundary",
+      "text": "下午一点半到五点都有空。四个人一共最多 320 元，含往返交通。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "ambiguous"
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_group",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_basis"
+        ],
+        "note": "组总额 32000 分；确认分摊及每人上限，不能自行除以四。"
+      }
+    },
+    {
+      "id": "D04-05",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "ambiguous",
+      "text": "下午一点半到五点都有空。每人最多 80 元，含往返交通。交通都可以。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "ambiguous"
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "allowed_transport"
+        ],
+        "note": "不展开为所有方式。"
+      }
+    },
+    {
+      "id": "D04-06",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "normal",
+      "text": "下午一点半到五点都有空。每人最多 80 元，含往返交通。不想打车，只坐公交或者步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "bus",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": "排除 taxi。"
+      }
+    },
+    {
+      "id": "D04-07",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "missing",
+      "text": "下午一点半到五点都有空。每人最多 80 元，含往返交通。只接受地铁和步行。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "missing"
+          }
+        },
+        "follow_ups": [
+          "taboo_tags"
+        ],
+        "note": "未提及禁忌不等于无禁忌。"
+      }
+    },
+    {
+      "id": "D04-08",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "conflict",
+      "text": "下午一点半到五点都有空。每人最多 80 元，含往返交通。只接受地铁和步行，但我又不能坐地铁，交通方式还没定。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "conflict"
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "allowed_transport"
+        ],
+        "note": "不自行选定步行或其他方式。"
+      }
+    },
+    {
+      "id": "D04-09",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "boundary",
+      "text": "下午一点半到五点都有空。每人最多 80 元，不含往返交通。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": false
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_basis"
+        ],
+        "note": "保留原口径，追问含往返的个人上限。"
+      }
+    },
+    {
+      "id": "D04-10",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "boundary",
+      "text": "下午一点半到五点都有空。每人最多 80 元零 1 分，含往返交通。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8001
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": "保留整数分。"
+      }
+    },
+    {
+      "id": "D04-11",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "normal",
+      "text": "车费往返算在我个人的七十五块上限里。下午两点半到五点有空，能坐地铁或者公交，没忌讳。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T14:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 7500
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "bus"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": ""
+      }
+    },
+    {
+      "id": "D04-12",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "normal",
+      "text": "只走路。不介意任何地点。下午一点到三点、四点到五点都行。路费算进去，一个人最多五十块。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:00:00+08:00",
+                "end": "2026-12-05T15:00:00+08:00"
+              },
+              {
+                "start": "2026-12-05T16:00:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 5000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": "保留两个不相邻区间。"
+      }
+    },
+    {
+      "id": "D04-13",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "normal",
+      "text": "13:30 到 16:30 可用；来回路费算在我个人的 90 元预算里；骑车或者地铁；不去画廊，禁忌标签为 gallery。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T16:30:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 9000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "bicycle",
+              "metro"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": [
+              "gallery"
+            ]
+          }
+        },
+        "follow_ups": [],
+        "note": "沿用 1.1 样例中的 gallery；自然语言到标签的映射待 B 回签。"
+      }
+    },
+    {
+      "id": "D04-14",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "normal",
+      "text": "下午一点半开始有空，四点半前都行。算来回路费每人上限 120 元。只坐出租车。没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T16:30:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 12000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "taxi"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": ""
+      }
+    },
+    {
+      "id": "D04-15",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "normal",
+      "text": "17:00 前我都可以，最早 13:30。单人总共一百元封顶，含来回交通。公交也行，步行也行；我没有忌讳。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 10000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "bus",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": ""
+      }
+    },
+    {
+      "id": "D04-16",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "missing",
+      "text": "下午一点半到五点都有空。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "missing"
+          },
+          "budget_basis": {
+            "state": "missing"
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_cap",
+          "budget_basis"
+        ],
+        "note": "不得复制其他成员预算。"
+      }
+    },
+    {
+      "id": "D04-17",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "missing",
+      "text": "下午一点半到五点都有空。每人最多 80 元，含往返交通。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "missing"
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "allowed_transport"
+        ],
+        "note": "不能默认地铁。"
+      }
+    },
+    {
+      "id": "D04-18",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "missing",
+      "text": "每人最多 80 元，含往返交通。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "missing"
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "available_windows"
+        ],
+        "note": "房间日期不是成员可用时间窗。"
+      }
+    },
+    {
+      "id": "D04-19",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "missing",
+      "text": "下午一点半到五点都有空。每人最多 66 元。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 6600
+          },
+          "budget_basis": {
+            "state": "missing"
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_basis"
+        ],
+        "note": "已知按人，缺是否含往返。"
+      }
+    },
+    {
+      "id": "D04-20",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "missing",
+      "text": "只坐公交。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "missing"
+          },
+          "budget_cap": {
+            "state": "missing"
+          },
+          "budget_basis": {
+            "state": "missing"
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "bus"
+            ]
+          },
+          "taboo_tags": {
+            "state": "missing"
+          }
+        },
+        "follow_ups": [
+          "available_windows",
+          "budget_cap",
+          "budget_basis",
+          "taboo_tags"
+        ],
+        "note": "只提取该条明确说出的交通方式。"
+      }
+    },
+    {
+      "id": "D04-21",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "ambiguous",
+      "text": "下午早点出发，晚饭前回来。每人最多 80 元，含往返交通。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "ambiguous"
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "available_windows"
+        ],
+        "note": "不预设饭点。"
+      }
+    },
+    {
+      "id": "D04-22",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "ambiguous",
+      "text": "下午一点半到五点都有空。每人预算在 60 到 100 元之间，算来回路费，实际最高能花多少还没决定。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "ambiguous"
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_cap"
+        ],
+        "note": "不把区间上界当作确认上限。"
+      }
+    },
+    {
+      "id": "D04-23",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "ambiguous",
+      "text": "下午一点半到五点都有空。每人最多 80 元，含往返交通。只接受地铁和步行。可能有些地方我去不了，但还没想好。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "ambiguous"
+          }
+        },
+        "follow_ups": [
+          "taboo_tags"
+        ],
+        "note": "不能自行清空或补地点。"
+      }
+    },
+    {
+      "id": "D04-24",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "ambiguous",
+      "text": "下午一点半到五点都有空。每人最多 80 元，含往返交通。尽量别打车吧，别的我还没选。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "ambiguous"
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "allowed_transport"
+        ],
+        "note": "软偏好不是完整允许列表。"
+      }
+    },
+    {
+      "id": "D04-25",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "conflict",
+      "text": "下午一点半到五点都有空。每人上限有 70 元和 100 元两个版本，都含往返车费，但不知道哪条作准。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "conflict"
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_cap"
+        ],
+        "note": "追问生效金额。"
+      }
+    },
+    {
+      "id": "D04-26",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "conflict",
+      "text": "下午一点半到五点都有空。每人上限 88 元；一条备注说含往返，另一条说不含，哪条有效我不确定。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8800
+          },
+          "budget_basis": {
+            "state": "conflict"
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_basis"
+        ],
+        "note": "金额已知，范围冲突。"
+      }
+    },
+    {
+      "id": "D04-27",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "conflict",
+      "text": "下午四点开始有空，但同一段我最晚三点半必须离开。每人最多 80 元，含往返交通。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "conflict"
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "available_windows"
+        ],
+        "note": "不自动交换时间端点。"
+      }
+    },
+    {
+      "id": "D04-28",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "boundary",
+      "text": "下午一点半到五点都有空。我这趟个人预算就是零元，往返也算。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 0
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": "零值可提取，路线能否满足另判。"
+      }
+    },
+    {
+      "id": "D04-29",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "boundary",
+      "text": "下午一点半到五点都有空。每人封顶 80.50 元，含往返车费。只接受地铁和步行。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8050
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": "元转分只做一次。"
+      }
+    },
+    {
+      "id": "D04-30",
+      "split": "development",
+      "origin": "synthetic",
+      "type": "boundary",
+      "text": "下午一点半到五点都有空。每人最多 80 元，含往返交通。只骑 bike，不接受其他交通方式。我没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 8000
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "bicycle"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": "旧别名归一为 bicycle。"
+      }
+    },
+    {
+      "id": "D04-31",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "normal",
+      "text": "我下午一点四十五到五点能出来。来回车费都已算在我 63 元的上限里；只乘公共汽车，没有必须避开的地点。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:45:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 6300
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "bus"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": ""
+      }
+    },
+    {
+      "id": "D04-32",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "normal",
+      "text": "骑自行车和走路都可以，不过画廊我一定不去。下午三点到四点半有空，往返路费也计入，我最多花九十六元。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T15:00:00+08:00",
+                "end": "2026-12-05T16:30:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 9600
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "bicycle",
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": [
+              "gallery"
+            ]
+          }
+        },
+        "follow_ups": [],
+        "note": "沿用 1.1 样例中的 gallery；自然语言到标签的映射待 B 回签。"
+      }
+    },
+    {
+      "id": "D04-33",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "missing",
+      "text": "我能参加到下午四点四十五。我的 105 元上限包括来回路费，只坐公交，没什么禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "missing"
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 10500
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "bus"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "available_windows"
+        ],
+        "note": "已知结束 16:45，缺开始。"
+      }
+    },
+    {
+      "id": "D04-34",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "missing",
+      "text": "下午两点到四点半可以，含来回路费每人最多 72 元，我想去室内看看。地点没禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T14:00:00+08:00",
+                "end": "2026-12-05T16:30:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 7200
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "missing"
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "allowed_transport"
+        ],
+        "note": "兴趣为可选项，不等于禁忌或交通限制。"
+      }
+    },
+    {
+      "id": "D04-35",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "ambiguous",
+      "text": "下午一点到五点都行；我这次想省点，算往返，但没定个人最高能花多少。只走路；没禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:00:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "ambiguous"
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "walk"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_cap"
+        ],
+        "note": "不从“省点”臆测金额。"
+      }
+    },
+    {
+      "id": "D04-36",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "ambiguous",
+      "text": "周六下午两点到五点有空。每人 54 元以内，已含来回。地铁方便就坐地铁吧，其他可以不可以我还没决定。没禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T14:00:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 5400
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "ambiguous"
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "allowed_transport"
+        ],
+        "note": "偏好地铁不表示允许清单已确认。"
+      }
+    },
+    {
+      "id": "D04-37",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "conflict",
+      "text": "时间我写了两个版本：13:20 到 15:20 或 14:10 到 16:50，哪个才对还没定。每人上限 76 元含往返，坐公交，没禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "conflict"
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 7600
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "bus"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "available_windows"
+        ],
+        "note": "互斥版本不是两个可用时间窗。"
+      }
+    },
+    {
+      "id": "D04-38",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "conflict",
+      "text": "下午一点半到五点；每人 91 元含来回交通；只打车。之前填无禁忌，现在又说有必须避开的地方，还没确定以哪个为准。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:30:00+08:00",
+                "end": "2026-12-05T17:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 9100
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "taxi"
+            ]
+          },
+          "taboo_tags": {
+            "state": "conflict"
+          }
+        },
+        "follow_ups": [
+          "taboo_tags"
+        ],
+        "note": "不能采信旧空数组。"
+      }
+    },
+    {
+      "id": "D04-39",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "boundary",
+      "text": "下午一点四十到四点五十都行，来回交通计入个人上限，最多 39.99 元。坐地铁或出租车，没有禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T13:40:00+08:00",
+                "end": "2026-12-05T16:50:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "exact",
+            "value": 3999
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_person",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "metro",
+              "taxi"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [],
+        "note": ""
+      }
+    },
+    {
+      "id": "D04-40",
+      "split": "holdout",
+      "origin": "synthetic",
+      "type": "boundary",
+      "text": "14:00 到 16:00；四人预算合起来 356 元，往返已经算了，但分摊还没定。可以走路或坐公交，无禁忌。",
+      "expected": {
+        "fields": {
+          "available_windows": {
+            "state": "exact",
+            "value": [
+              {
+                "start": "2026-12-05T14:00:00+08:00",
+                "end": "2026-12-05T16:00:00+08:00"
+              }
+            ]
+          },
+          "budget_cap": {
+            "state": "ambiguous"
+          },
+          "budget_basis": {
+            "state": "exact",
+            "value": {
+              "scope": "per_group",
+              "includes_transport": true
+            }
+          },
+          "allowed_transport": {
+            "state": "exact",
+            "value": [
+              "walk",
+              "bus"
+            ]
+          },
+          "taboo_tags": {
+            "state": "exact",
+            "value": []
+          }
+        },
+        "follow_ups": [
+          "budget_basis"
+        ],
+        "note": "组总额 35600 分，不是个人上限。"
+      }
+    }
+  ]
+}
