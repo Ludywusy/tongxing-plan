@@ -13,11 +13,13 @@ from pydantic import StringConstraints
 from starlette.exceptions import HTTPException
 
 from algorithm.planner_service import PlanningUnavailable
+from backend.exports import confirmed_payload, export_preview
 from backend.extraction import extract_preferences
 from backend.extraction_provider import ExtractionProvider
 from backend.models import (
     BatchRequest, ConfirmationRequest, ConfirmationResult, CreateRoomRequest, CreatedRoom, ErrorResponse,
-    ExtractionRequest, JoinRoomRequest, Membership, PreferencesRequest, PublishCandidatesRequest,
+    ExportConfirmation, ExportRequest, ExtractionRequest, JoinRoomRequest, Membership, PreferencesRequest,
+    PublishCandidatesRequest,
     RoomSnapshot, RouteRequest, SavedPreferences, SelectionRequest, SelectionResult, VoteRequest,
 )
 from backend.routes import RouteProvider
@@ -216,6 +218,17 @@ def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvid
     @application.post(f"{API_PREFIX}/rooms/{{room_id}}/start", response_model=RoomSnapshot)
     def start(room_id: str, payload: ConfirmationRequest, token: MemberToken, store: Store) -> dict:
         return public_snapshot(store.start_trip(room_id, token, payload.model_dump()))
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/exports/preview")
+    def preview(room_id: str, payload: ExportRequest, token: MemberToken, store: Store) -> dict:
+        reference = payload.model_dump(include={"candidate_id", "version"})
+        member, zone, plan = store.export_source(room_id, token, reference)
+        return export_preview(room_id, member, zone, plan, payload.kind)
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/exports/confirm")
+    def confirm_export(room_id: str, payload: ExportConfirmation, token: MemberToken, store: Store) -> dict:
+        draft = preview(room_id, payload, token, store)
+        return confirmed_payload(room_id, draft, payload.preview_id)
 
     @application.post(f"{API_PREFIX}/rooms/{{room_id}}/reopen", response_model=RoomSnapshot)
     def reopen(room_id: str, payload: BatchRequest, token: MemberToken, store: Store) -> dict:

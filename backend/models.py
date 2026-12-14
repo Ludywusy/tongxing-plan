@@ -158,6 +158,22 @@ class ConfirmationRequest(RequestModel):
     version: PlanVersion
 
 
+class ExportRequest(ConfirmationRequest):
+    kind: Literal["calendar", "notification"]
+
+
+class ExportConfirmation(ExportRequest):
+    preview_id: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    confirmed: bool
+
+    @field_validator("confirmed")
+    @classmethod
+    def explicit_consent(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("该操作需要本人明确确认。")
+        return value
+
+
 class Membership(BaseModel):
     room_id: str
     phase: Literal["collecting"]

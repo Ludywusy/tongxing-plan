@@ -699,6 +699,19 @@ class RoomStore:
                 **self._plan_state(connection, room_id, current),
             }
 
+    def export_source(self, room_id: str, token: str, requested: dict) -> tuple[str, str, dict]:
+        # 两次读取都使用同一个只读事务内的身份、版本和内容，不在房间中保存授权。
+        with self._transaction() as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            if room["phase"] == "executing":
+                plan = self._snapshot(connection, room, member_id)["active_plan"]
+                current = {key: plan[key] for key in ("candidate_id", "version")}
+                if requested != current:
+                    raise self._stale_plan(requested, current)
+            else:
+                plan = self._locked(connection, room, requested)
+            return member_id, room["timezone"], plan
+
     def start_trip(self, room_id: str, token: str, requested: dict) -> dict:
         with self._transaction(write=True) as connection:
             room, member_id = self._authorize(connection, room_id, token)
