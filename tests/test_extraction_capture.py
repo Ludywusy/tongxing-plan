@@ -1,0 +1,87 @@
+"""只用契约样例或模拟上游，不能把这些用例当作真实模型成绩。"""
+
+import json
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, patch
+
+from backend.extraction_provider import ExtractionFailure, SAMPLES
+from scripts.capture_extraction import STAGES, capture, measure
+from scripts.evaluate_week4_extraction import load_cases
+
+
+class CaptureTests(IsolatedAsyncioTestCase):
+    def setUp(self):
+        samples = json.loads(SAMPLES.read_text(encoding="utf-8"))
+        self.context = {k: samples[k] for k in ("room_date", "timezone")}
+        self.samples = {c["case_id"]: c for c in samples["cases"]}
+        self.upstream = AsyncMock(mode="model", model="fake-model", url="https://example.invalid/secret")
+
+    async def pair(self, key, draft=None):
+        sample = self.samples[key]
+        self.upstream.extract.return_value = draft or sample["draft"]
+        return await measure(self.upstream, {"id": key, "text": sample["source_text"]}, self.context)
+
+    async def test_same_response_before_and_after_rules(self):
+        draft = deepcopy(self.samples["C01"]["draft"])
+        draft["fields"]["taboo_tags"]["raw_text"] = "不在原文的私密片段"
+        draft["issues"] = []
+        before, after = await self.pair("C01", draft)
+        self.upstream.extract.assert_awaited_once()
+        self.assertEqual(before["fields"]["taboo_tags"], [])
+        self.assertIsNone(after["fields"]["taboo_tags"])
+        self.assertEqual(after["follow_ups"], ["taboo_tags"])
+        self.assertEqual(before["fields"]["budget_basis"], {"scope": "per_person", "includes_transport": True})
+        for entry in [before, after]:
+            encoded = json.dumps(entry, ensure_ascii=False)
+            for forbidden in ("raw_text", "source_text", "私密", "question", "evidence", "share_rule"):
+                self.assertNotIn(forbidden, encoded)
+
+    async def test_followup_projection_in_both_stages(self):
+        for key, field in (("C02", "budget_basis"), ("C03", "available_windows")):
+            for observation in await self.pair(key):
+                self.assertIn(field, observation["follow_ups"])
+                self.assertNotIn("budget_cap", observation["follow_ups"])
+
+    async def test_unrecognized_tags_redacted(self):
+        draft = deepcopy(self.samples["C01"]["draft"])
+        draft["fields"]["taboo_tags"]["value"] = ["sensitive-custom-tag"]
+        pair = await self.pair("C01", draft)
+        self.assertEqual(pair[0]["fields"]["taboo_tags"], ["<unknown>"])
+        self.assertNotIn("sensitive", json.dumps(pair))
+
+    async def test_failure_has_no_projected_values(self):
+        for cause, result in (("timeout", "timeout"), ("rate_limited", "upstream_error"),
+                              ("invalid_output", "invalid_response")):
+            self.upstream.extract.side_effect = ExtractionFailure(cause)
+            for observation in await self.pair("C01"):
+                self.assertEqual(observation["status"], result)
+                self.assertEqual(set(observation), {"case_id", "duration_ms", "status"})
+
+    async def test_development_only_and_score_compatible(self):
+        catalogue = load_cases()
+        self.upstream.extract.side_effect = [self.samples["C01"]["draft"], {"broken": True}]
+        with TemporaryDirectory() as temp, patch("scripts.capture_extraction.ROOT", Path(temp)), \
+                patch("scripts.capture_extraction.rule_version", return_value="test-rules"):
+            result = await capture(self.upstream, catalogue, "development", 2)
+            folder = Path(temp) / result["output"]
+            self.assertEqual(self.upstream.extract.await_count, 2)
+            for stage in STAGES:
+                data = (folder / (stage + ".json")).read_text(encoding="utf-8")
+                self.assertNotIn("secret", data)
+                batch = json.loads(data)
+                self.assertEqual(batch["stage"], stage)
+                self.assertEqual(batch["rule_version"], "test-rules")
+                self.assertEqual([catalogue[1][row["case_id"]]["split"] for row in batch["observations"]],
+                                 ["development", "development"])
+                score = json.loads((folder / (stage + "-score.json")).read_text(encoding="utf-8"))
+                self.assertEqual((score["attempted"], score["not_run"]), (2, 28))
+                self.assertEqual(score["outcomes"]["invalid_response"], 1)
+
+    async def test_replay_is_never_scored_as_model(self):
+        self.upstream.mode = "mock"
+        with self.assertRaises(ValueError):
+            await capture(self.upstream, load_cases(), "development")
+        self.upstream.extract.assert_not_awaited()
