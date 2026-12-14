@@ -13,7 +13,7 @@ from core.transport_codes import CANONICAL, normalize_transports
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 NonNegativeInt = Annotated[int, Field(ge=0)]
 RoomRole = Literal["organizer", "member"]
-RoomPhase = Literal["collecting", "candidates", "confirming"]
+RoomPhase = Literal["collecting", "candidates", "confirming", "executing"]
 PlanVersion = Annotated[str, StringConstraints(pattern=r"^v[1-9][0-9]*$")]
 Declaration = Literal["must", "prefer", "none", "unsure"]
 
@@ -213,6 +213,7 @@ class SelectionResult(BaseModel):
 
 
 class ConfirmationResult(SelectionResult):
+    phase: Literal["confirming", "executing"]
     accepted_new: bool
 
 
@@ -235,6 +236,23 @@ class VotingProgress(BaseModel):
     recommended_candidate_id: str | None
 
 
+class PublishedPlan(PlanReference):
+    candidate_batch_id: str
+    dataset_version: str
+    display_name: str
+    window: TimeWindow
+    cost_per_member: dict[str, int]
+    team_cost: int
+    nodes: list[dict]
+    source: dict
+    route: dict | None
+
+
+class ActivePlan(PublishedPlan):
+    started_by: str
+    started_at: str
+
+
 class RoomSnapshot(BaseModel):
     room_id: str
     room_name: str
@@ -254,7 +272,7 @@ class RoomSnapshot(BaseModel):
     candidates: list[dict] = Field(default_factory=list)
     selected_plan: PlanReference | None = None
     locked_plan: PlanReference | None = None
-    active_plan: None = None
+    active_plan: ActivePlan | None = None
     confirmation_progress: ConfirmationProgress | None = None
     pending_change: None = None
 

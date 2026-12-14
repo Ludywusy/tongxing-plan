@@ -124,6 +124,7 @@ def public_snapshot(state: dict) -> dict:
         "voting": state["voting"],
         "selected_plan": state["selected_plan"],
         "locked_plan": state["locked_plan"],
+        "active_plan": state["active_plan"],
         "confirmation_progress": state["confirmation_progress"],
     }
 
@@ -211,6 +212,10 @@ def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvid
     @application.post(f"{API_PREFIX}/rooms/{{room_id}}/confirmations", response_model=ConfirmationResult)
     def confirm(room_id: str, payload: ConfirmationRequest, token: MemberToken, store: Store) -> dict:
         return store.confirm(room_id, token, payload.model_dump())
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/start", response_model=RoomSnapshot)
+    def start(room_id: str, payload: ConfirmationRequest, token: MemberToken, store: Store) -> dict:
+        return public_snapshot(store.start_trip(room_id, token, payload.model_dump()))
 
     @application.post(f"{API_PREFIX}/rooms/{{room_id}}/reopen", response_model=RoomSnapshot)
     def reopen(room_id: str, payload: BatchRequest, token: MemberToken, store: Store) -> dict:
