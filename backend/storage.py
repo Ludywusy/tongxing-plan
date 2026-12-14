@@ -304,6 +304,16 @@ class RoomStore:
             self._remember(connection, "join", key_hash, request_hash, response)
             return response
 
+    def extraction_context(self, room_id: str, token: str) -> dict:
+        # 模型调用前后分别读取，网络等待期间不占用 SQLite 事务。
+        with self._transaction() as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            self._require_collecting(room)
+            return {
+                "room_id": room_id, "member_id": member_id, "trip_date": room["trip_date"],
+                "timezone": room["timezone"], "collection_round": room["collection_round"],
+            }
+
     def save_preferences(self, room_id: str, token: str, payload: dict) -> dict:
         preferences = _canonical_json(PreferencesRequest.model_validate(payload).model_dump(mode="json"))
         with self._transaction(write=True) as connection:
