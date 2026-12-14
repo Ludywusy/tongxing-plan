@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0",
+  "version": "location-tags-1.0",
+  "data_version": "lzu-poi-1.0.0",
+  "source": "data/poi.json 的 category 与 environment，加固定预留标签",
+  "note": "本表为偏好草稿中地点类型说法到规范标签的标注与产出约定，不是当日开放或导航承诺。",
+  "canonical_count": 9,
+  "canonical_tags": [
+    "gallery",
+    "bookstore",
+    "museum",
+    "library",
+    "park",
+    "theme_park",
+    "landmark",
+    "indoor",
+    "outdoor"
+  ],
+  "reserved_tags": ["bookstore"],
+  "mappings": [
+    {
+      "tag": "gallery",
+      "aliases": ["画廊", "艺术馆", "美术馆"],
+      "source_kind": "category",
+      "reserved": false,
+      "instances": ["敦煌艺术馆"]
+    },
+    {
+      "tag": "bookstore",
+      "aliases": ["书店", "书屋"],
+      "source_kind": "reserved",
+      "reserved": true,
+      "instances": []
+    },
+    {
+      "tag": "museum",
+      "aliases": ["博物馆", "纪念馆"],
+      "source_kind": "category",
+      "reserved": false,
+      "instances": ["兰州市博物馆", "甘肃省博物馆", "甘肃简牍博物馆", "读者博物馆"]
+    },
+    {
+      "tag": "library",
+      "aliases": ["图书馆"],
+      "source_kind": "category",
+      "reserved": false,
+      "instances": ["甘肃省图书馆总馆东区"]
+    },
+    {
+      "tag": "park",
+      "aliases": ["公园"],
+      "source_kind": "category",
+      "reserved": false,
+      "instances": ["白塔山公园", "雁滩公园", "小西湖公园"]
+    },
+    {
+      "tag": "theme_park",
+      "aliases": ["主题公园", "游乐园", "博览园"],
+      "source_kind": "category",
+      "reserved": false,
+      "instances": ["水车博览园"]
+    },
+    {
+      "tag": "landmark",
+      "aliases": ["地标", "景点", "雕塑", "桥"],
+      "source_kind": "category",
+      "reserved": false,
+      "instances": ["中山桥", "黄河母亲雕塑"]
+    },
+    {
+      "tag": "indoor",
+      "aliases": ["室内", "室内场所"],
+      "source_kind": "environment",
+      "reserved": false,
+      "instances": ["兰州市博物馆", "甘肃省图书馆总馆东区", "甘肃省博物馆", "甘肃简牍博物馆", "读者博物馆", "敦煌艺术馆"]
+    },
+    {
+      "tag": "outdoor",
+      "aliases": ["室外", "户外", "露天"],
+      "source_kind": "environment",
+      "reserved": false,
+      "instances": ["水车博览园", "中山桥", "白塔山公园", "雁滩公园", "黄河母亲雕塑", "小西湖公园"]
+    }
+  ],
+  "rules": [
+    "value 只写规范标签，中文说法写入原文，与交通码口径一致。",
+    "映射不上的说法触发 TAG_UNKNOWN，落在对应字段；想去、兴趣、禁忌三类均由校验器检查，禁忌字段在冲突与缺失之外也查未知标签。",
+    "indoor 与 outdoor 来自地点 environment，可与 category 类标签并存，不互斥。",
+    "bookstore 为预留标签，当前数据无实例，不因无实例判为未知。",
+    "本表不枚举进偏好草稿 schema 的标签约束；schema 保持开放字符串数组。"
+  ],
+  "known_annotation_cases": {
+    "D04-13": "画廊 -> gallery",
+    "D04-32": "画廊 -> gallery"
+  }
+}
