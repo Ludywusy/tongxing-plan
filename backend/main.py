@@ -12,14 +12,16 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import StringConstraints
 from starlette.exceptions import HTTPException
 
+from algorithm.planner_service import PlanningUnavailable
 from backend.extraction import extract_preferences
 from backend.extraction_provider import ExtractionProvider
 from backend.models import (
     BatchRequest, ConfirmationRequest, ConfirmationResult, CreateRoomRequest, CreatedRoom, ErrorResponse,
     ExtractionRequest, JoinRoomRequest, Membership, PreferencesRequest, PublishCandidatesRequest,
-    RoomSnapshot, SavedPreferences, SelectionRequest, SelectionResult, VoteRequest,
+    RoomSnapshot, RouteRequest, SavedPreferences, SelectionRequest, SelectionResult, VoteRequest,
 )
-from backend.rules_adapter import project_members, summarize_preferences
+from backend.routes import RouteProvider
+from backend.rules_adapter import load_candidate_pool, project_members, summarize_preferences
 from backend.storage import RoomStore, StorageError
 
 
@@ -126,10 +128,12 @@ def public_snapshot(state: dict) -> dict:
     }
 
 
-def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvider | None = None) -> FastAPI:
+def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvider | None = None,
+               routes: RouteProvider | None = None) -> FastAPI:
     """测试可传独立文件路径。正常启动从 TONGXING_ROOM_DB 读取空间。"""
     path = Path(db_path if db_path is not None else os.environ.get("TONGXING_ROOM_DB", DEFAULT_DB))
     provider = extractor or ExtractionProvider()
+    route_provider = routes or RouteProvider()
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -183,6 +187,14 @@ def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvid
     @application.get(f"{API_PREFIX}/rooms/{{room_id}}", response_model=RoomSnapshot)
     def get_snapshot(room_id: str, token: MemberToken, store: Store) -> dict:
         return public_snapshot(store.get_snapshot(room_id, token))
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/routes/lookup")
+    def lookup_route(room_id: str, payload: RouteRequest, token: MemberToken, store: Store) -> dict:
+        trip_date = store.route_context(room_id, token)
+        try:
+            return route_provider.lookup(payload, load_candidate_pool(), trip_date)
+        except PlanningUnavailable as exc:
+            raise StorageError(503, "PLANNING_UNAVAILABLE", "路线数据暂不可用，请稍后重试。") from exc
 
     @application.post(f"{API_PREFIX}/rooms/{{room_id}}/candidates/publish", response_model=RoomSnapshot)
     def publish_candidates(room_id: str, payload: PublishCandidatesRequest, token: MemberToken, store: Store) -> dict:

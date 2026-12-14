@@ -75,6 +75,26 @@ class TimeWindow(RequestModel):
         return value
 
 
+class RouteRequest(RequestModel):
+    from_id: NonBlank
+    to_id: NonBlank
+    departure: str
+    mode: NonBlank
+    dataset_version: NonBlank
+
+    @field_validator("departure")
+    @classmethod
+    def require_offset(cls, value: str) -> str:
+        return TimeWindow.require_offset(value)
+
+    @field_validator("mode")
+    @classmethod
+    def require_mode(cls, value: str) -> str:
+        if value not in CANONICAL:
+            raise ValueError("请选择规范交通方式。")
+        return value
+
+
 class BudgetBasis(RequestModel):
     includes_transport: Literal[True]
     scope: Literal["per_person"]

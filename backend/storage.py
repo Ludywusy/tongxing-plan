@@ -15,6 +15,7 @@ from uuid import uuid4
 from algorithm.conflict_detector import REQUIRED_MEMBER_IDS
 from algorithm.planner_service import PlanningUnavailable, generate_candidates
 from backend.models import PreferencesRequest
+from backend.routes import freeze_route
 from backend.rules_adapter import load_candidate_pool, project_members
 
 _CAPACITY = len(REQUIRED_MEMBER_IDS)
@@ -352,6 +353,11 @@ class RoomStore:
             room, member_id = self._authorize(connection, room_id, token)
             return self._snapshot(connection, room, member_id)
 
+    def route_context(self, room_id: str, token: str) -> str:
+        with self._transaction() as connection:
+            room, _ = self._authorize(connection, room_id, token)
+            return room["trip_date"]
+
     @staticmethod
     def _roster(connection: sqlite3.Connection, room_id: str) -> list[dict]:
         rows = connection.execute(
@@ -527,6 +533,9 @@ class RoomStore:
             }
             input_hash = _digest(_canonical_json(planning_input))
             candidates, summary = generate_candidates(pool, trip_date, time_zone, members)
+            for candidate in candidates:
+                if candidate["rule_result"]["status"] == "feasible":
+                    candidate["route"] = freeze_route(candidate, pool)
         except PlanningUnavailable as exc:
             raise StorageError(503, "PLANNING_UNAVAILABLE", "候选规划暂不可用，请稍后重试。") from exc
 
