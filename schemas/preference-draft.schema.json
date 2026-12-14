@@ -1,332 +1,69 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Ludywusy/tongxing-plan/blob/main/schemas/preference-draft.schema.json",
-  "title": "同行计划第四周个人偏好抽取响应",
-  "description": "字段状态放在 fields，经过校验的规范值放在 draft，待补问题放在 issues。",
+  "title": "同行计划自然语言填报草稿",
+  "description": "模型抽取与个人偏好表单之间的中间结构。字段允许部分缺失或带歧义，问题定位到字段路径并附可直接回答的追问。确认后的值须符合后端 PreferencesRequest。",
   "type": "object",
   "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "fields",
+    "issues"
+  ],
   "properties": {
-    "request_id": {
-      "$ref": "#/$defs/nonempty"
-    },
     "schema_version": {
-      "const": "preference-draft-v1"
+      "type": "string",
+      "const": "1.0"
     },
-    "status": {
-      "enum": [
-        "ready",
-        "needs_clarification"
-      ]
+    "room_date": {
+      "type": "string",
+      "format": "date",
+      "description": "房间日期，用来判断文本中的相对日期是否冲突。"
     },
-    "context": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "room_id": {
-          "$ref": "#/$defs/nonempty"
-        },
-        "member_id": {
-          "$ref": "#/$defs/nonempty"
-        },
-        "trip_date": {
-          "type": "string",
-          "format": "date"
-        },
-        "timezone": {
-          "const": "Asia/Shanghai"
-        },
-        "collection_round": {
-          "type": "integer",
-          "minimum": 1
-        }
-      },
-      "required": [
-        "room_id",
-        "member_id",
-        "trip_date",
-        "timezone",
-        "collection_round"
-      ]
-    },
-    "extraction": {
-      "$ref": "#/$defs/extraction"
+    "source_text": {
+      "type": "string",
+      "description": "成员提交的原文，保留供界面回看。"
     },
     "fields": {
       "type": "object",
       "additionalProperties": false,
-      "properties": {
-        "available_windows": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/availableWindows"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "budget_cap": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/nonnegativeInteger"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "budget_basis": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/budgetBasis"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "allowed_transport": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/allowedTransport"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "taboo_tags": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/tags"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "must_visit_tags": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/tags"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "interest_tags": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/tags"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "interest_weight": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/interestWeight"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "walk_tolerance": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/nonnegativeInteger"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "declared_level": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/fieldState"
-            },
-            {
-              "if": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              },
-              "then": {
-                "properties": {
-                  "value": {
-                    "$ref": "#/$defs/declaredLevel"
-                  }
-                }
-              }
-            }
-          ]
-        }
-      },
       "required": [
         "available_windows",
         "budget_cap",
         "budget_basis",
         "allowed_transport",
         "taboo_tags"
-      ]
-    },
-    "draft": {
-      "type": "object",
-      "additionalProperties": false,
+      ],
       "properties": {
-        "budget_cap": {
-          "$ref": "#/$defs/nonnegativeInteger"
-        },
         "available_windows": {
-          "$ref": "#/$defs/availableWindows"
+          "$ref": "#/$defs/windowsField"
+        },
+        "budget_cap": {
+          "$ref": "#/$defs/budgetField"
         },
         "budget_basis": {
-          "$ref": "#/$defs/budgetBasis"
+          "$ref": "#/$defs/basisField"
         },
         "allowed_transport": {
-          "$ref": "#/$defs/allowedTransport"
+          "$ref": "#/$defs/transportField"
         },
         "taboo_tags": {
-          "$ref": "#/$defs/tags"
+          "$ref": "#/$defs/tagsField"
         },
         "must_visit_tags": {
-          "$ref": "#/$defs/tags"
+          "$ref": "#/$defs/tagsField"
         },
         "interest_tags": {
-          "$ref": "#/$defs/tags"
+          "$ref": "#/$defs/tagsField"
         },
         "interest_weight": {
-          "$ref": "#/$defs/interestWeight"
+          "$ref": "#/$defs/weightField"
         },
         "walk_tolerance": {
-          "$ref": "#/$defs/nonnegativeInteger"
+          "$ref": "#/$defs/numberField"
         },
         "declared_level": {
-          "$ref": "#/$defs/declaredLevel"
+          "$ref": "#/$defs/levelField"
         }
       }
     },
@@ -337,530 +74,367 @@
       }
     }
   },
-  "required": [
-    "request_id",
-    "schema_version",
-    "status",
-    "context",
-    "extraction",
-    "fields",
-    "draft",
-    "issues"
-  ],
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "status": {
-            "const": "ready"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "available_windows",
-              "budget_cap",
-              "budget_basis",
-              "allowed_transport",
-              "taboo_tags"
-            ]
-          },
-          "issues": {
-            "maxItems": 0
-          },
-          "fields": {
-            "properties": {
-              "must_visit_tags": {
-                "properties": {
-                  "state": {
-                    "enum": [
-                      "resolved",
-                      "missing"
-                    ]
-                  }
-                }
-              },
-              "interest_tags": {
-                "properties": {
-                  "state": {
-                    "enum": [
-                      "resolved",
-                      "missing"
-                    ]
-                  }
-                }
-              },
-              "interest_weight": {
-                "properties": {
-                  "state": {
-                    "enum": [
-                      "resolved",
-                      "missing"
-                    ]
-                  }
-                }
-              },
-              "walk_tolerance": {
-                "properties": {
-                  "state": {
-                    "enum": [
-                      "resolved",
-                      "missing"
-                    ]
-                  }
-                }
-              },
-              "declared_level": {
-                "properties": {
-                  "state": {
-                    "enum": [
-                      "resolved",
-                      "missing"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "issues": {
-            "minItems": 1
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "available_windows"
-            ],
-            "properties": {
-              "available_windows": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "available_windows"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "available_windows"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "budget_cap"
-            ],
-            "properties": {
-              "budget_cap": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "budget_cap"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "budget_cap"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "budget_basis"
-            ],
-            "properties": {
-              "budget_basis": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "budget_basis"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "budget_basis"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "allowed_transport"
-            ],
-            "properties": {
-              "allowed_transport": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "allowed_transport"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "allowed_transport"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "taboo_tags"
-            ],
-            "properties": {
-              "taboo_tags": {
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "taboo_tags"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "taboo_tags"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "must_visit_tags"
-            ],
-            "properties": {
-              "must_visit_tags": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                },
-                "required": [
-                  "state"
-                ]
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "must_visit_tags"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "must_visit_tags"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "interest_tags"
-            ],
-            "properties": {
-              "interest_tags": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                },
-                "required": [
-                  "state"
-                ]
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "interest_tags"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "interest_tags"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "interest_weight"
-            ],
-            "properties": {
-              "interest_weight": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                },
-                "required": [
-                  "state"
-                ]
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "interest_weight"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "interest_weight"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "walk_tolerance"
-            ],
-            "properties": {
-              "walk_tolerance": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                },
-                "required": [
-                  "state"
-                ]
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "walk_tolerance"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "walk_tolerance"
-              ]
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "fields": {
-            "required": [
-              "declared_level"
-            ],
-            "properties": {
-              "declared_level": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "state": {
-                    "const": "resolved"
-                  }
-                },
-                "required": [
-                  "state"
-                ]
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "draft": {
-            "required": [
-              "declared_level"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "draft": {
-            "not": {
-              "required": [
-                "declared_level"
-              ]
-            }
-          }
-        }
-      }
-    }
-  ],
   "$defs": {
+    "meta": {
+      "type": "object",
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "raw_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "触发该字段的原文片段，未出现时为 null。"
+        },
+        "value": {}
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "state": {
+            "const": "resolved"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "not": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "state": {
+              "const": "missing"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "value": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    },
+    "dateTimeOffset": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "description": "带显式 UTC 偏移的 ISO 8601 时间。"
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/dateTimeOffset"
+        },
+        "end": {
+          "$ref": "#/$defs/dateTimeOffset"
+        }
+      }
+    },
+    "windowsField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/window"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "budgetField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "人民币整数分，每人上限。"
+            }
+          }
+        }
+      ]
+    },
+    "basisValue": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "includes_transport": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "per_person",
+            "per_group",
+            null
+          ]
+        },
+        "share_rule": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "basisField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/basisValue"
+            }
+          }
+        }
+      ]
+    },
+    "transportField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "description": "规范码或已识别别名，确认前可含未识别词。"
+            }
+          }
+        }
+      ]
+    },
+    "tagsField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "weightField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "numberField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "levelField": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/meta"
+        },
+        {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "enum": [
+                  "must",
+                  "prefer",
+                  "none",
+                  "unsure"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "issueCode": {
+      "type": "string",
+      "enum": [
+        "FIELD_MISSING",
+        "TIME_INCOMPLETE",
+        "TIME_REVERSED",
+        "DATE_CONFLICT",
+        "BUDGET_UNIT_UNCLEAR",
+        "BUDGET_SCOPE_UNCLEAR",
+        "TRANSPORT_VAGUE",
+        "TRANSPORT_UNKNOWN",
+        "TABOO_MISSING",
+        "TABOO_CONFLICT",
+        "TAG_UNKNOWN"
+      ]
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "code",
+        "question"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "字段级 JSON Pointer，时间窗可定位到 /fields/available_windows/value/0/end。",
+          "pattern": "^/fields/(available_windows(/value/(0|[1-9][0-9]*)/(start|end))?|budget_cap|budget_basis|allowed_transport|taboo_tags|must_visit_tags|interest_tags|interest_weight|walk_tolerance|declared_level)$"
+        },
+        "code": {
+          "$ref": "#/$defs/issueCode"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "description": "可直接回答的追问。"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "可选答案，供界面展示。"
+        },
+        "evidence": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "触发问题的原文依据，字段未出现时为 null。"
+        }
+      }
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "resolved",
+        "missing",
+        "ambiguous",
+        "conflict"
+      ],
+      "description": "resolved 表示抽取已确定，仍须过规则校验；missing 缺项；ambiguous 语义待确认；conflict 输入内部矛盾。"
+    },
     "nonempty": {
       "type": "string",
       "minLength": 1,
@@ -870,11 +444,6 @@
       "type": "integer",
       "minimum": 0
     },
-    "dateTimeOffset": {
-      "type": "string",
-      "format": "date-time",
-      "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$"
-    },
     "tags": {
       "type": "array",
       "items": {
@@ -882,174 +451,11 @@
       },
       "uniqueItems": true
     },
-    "fieldState": {
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "state",
-            "value"
-          ],
-          "properties": {
-            "state": {
-              "const": "resolved"
-            },
-            "value": {}
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "state"
-          ],
-          "properties": {
-            "state": {
-              "const": "missing"
-            }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "state"
-          ],
-          "properties": {
-            "state": {
-              "const": "ambiguous"
-            },
-            "value": {}
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "state"
-          ],
-          "properties": {
-            "state": {
-              "const": "conflict"
-            },
-            "value": {}
-          }
-        }
-      ]
-    },
-    "extraction": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "mode": {
-          "enum": [
-            "model",
-            "mock"
-          ]
-        },
-        "model_version": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "prompt_version": {
-          "$ref": "#/$defs/nonempty"
-        }
-      },
-      "required": [
-        "mode",
-        "model_version",
-        "prompt_version"
-      ],
-      "if": {
-        "properties": {
-          "mode": {
-            "const": "mock"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "model_version": {
-            "type": "null"
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "model_version": {
-            "$ref": "#/$defs/nonempty"
-          }
-        }
-      }
-    },
-    "issue": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "field": {
-          "type": "string",
-          "pattern": "^/fields/(available_windows|budget_cap|budget_basis|allowed_transport|taboo_tags|must_visit_tags|interest_tags|interest_weight|walk_tolerance|declared_level)(/([^~/]|~[01])+)*$"
-        },
-        "code": {
-          "enum": [
-            "FIELD_MISSING",
-            "TIME_INCOMPLETE",
-            "TIME_REVERSED",
-            "DATE_CONFLICT",
-            "BUDGET_UNIT_UNCLEAR",
-            "BUDGET_SCOPE_UNCLEAR",
-            "TRANSPORT_VAGUE",
-            "TRANSPORT_UNKNOWN",
-            "TABOO_MISSING",
-            "TABOO_CONFLICT",
-            "TAG_UNKNOWN"
-          ]
-        },
-        "question": {
-          "$ref": "#/$defs/nonempty"
-        },
-        "options": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/nonempty"
-          }
-        },
-        "evidence": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "field",
-        "code",
-        "question"
-      ]
-    },
     "availableWindows": {
       "type": "array",
       "minItems": 1,
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "start": {
-            "$ref": "#/$defs/dateTimeOffset"
-          },
-          "end": {
-            "$ref": "#/$defs/dateTimeOffset"
-          }
-        },
-        "required": [
-          "start",
-          "end"
-        ]
+        "$ref": "#/$defs/window"
       }
     },
     "budgetBasis": {
