@@ -1,0 +1,422 @@
+{
+  "service_commit": "90e157ab59c7bb860997460dded036cab4938420",
+  "prompt_version": "preference-extract-v1",
+  "verified_on": "2026-12-14",
+  "run_kind": "local_http",
+  "fixture": "fixtures/week4-benchmark-input.json",
+  "extraction_mode": "mock",
+  "submitted_forms": "confirmed benchmark inputs",
+  "requests": [
+    {
+      "member_id": "m01",
+      "mock_case": "C07",
+      "status": "ready",
+      "codes": [],
+      "before_revision": 0,
+      "after_revision": 1
+    },
+    {
+      "member_id": "m02",
+      "mock_case": "C02",
+      "status": "needs_clarification",
+      "codes": [
+        "TIME_INCOMPLETE",
+        "BUDGET_SCOPE_UNCLEAR",
+        "TRANSPORT_VAGUE",
+        "TABOO_MISSING"
+      ],
+      "before_revision": 1,
+      "after_revision": 2
+    },
+    {
+      "member_id": "m03",
+      "mock_case": "C03",
+      "status": "needs_clarification",
+      "codes": [
+        "TIME_REVERSED",
+        "BUDGET_SCOPE_UNCLEAR",
+        "FIELD_MISSING",
+        "TABOO_CONFLICT"
+      ],
+      "before_revision": 2,
+      "after_revision": 3
+    },
+    {
+      "member_id": "m04",
+      "mock_case": "C06",
+      "status": "needs_clarification",
+      "codes": [
+        "FIELD_MISSING",
+        "TRANSPORT_UNKNOWN",
+        "TABOO_MISSING",
+        "TAG_UNKNOWN"
+      ],
+      "before_revision": 3,
+      "after_revision": 4
+    }
+  ],
+  "trip_date": "2026-12-05",
+  "timezone": "Asia/Shanghai",
+  "collection_round": 1,
+  "preference_revision": 4,
+  "submission_progress": {
+    "submitted_count": 4,
+    "required_count": 4
+  },
+  "candidate_batch": {
+    "candidate_batch_id": "b-3f991832194e44dbb60cbaa02a86e9f2",
+    "preference_revision": 4,
+    "input_hash": "50a64b388c46495da8f8546d511dbf6450af89b74cc2796c72f872f0ec8ca614",
+    "dataset_version": "lzu-poi-1.0.0",
+    "planner_version": "planner-baseline-0.1",
+    "feasible_count": 3,
+    "summary_message": null
+  },
+  "candidates": [
+    {
+      "candidate_id": "w2-93d032f1",
+      "cost_per_member": {
+        "m01": 1100,
+        "m02": 1100,
+        "m03": 1100,
+        "m04": 1100
+      },
+      "display_name": "中山桥",
+      "nodes": [
+        {
+          "display_name": "兰州大学城关校区西区正门 → 中山桥",
+          "end": "2026-12-05T13:58:00+08:00",
+          "kind": "transit",
+          "node_id": "w2-93d032f1-n01",
+          "source": {
+            "is_mock": true,
+            "license": null,
+            "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+            "retrieved_at": "2026-12-01T00:00:00+08:00",
+            "type": "simulated"
+          },
+          "start": "2026-12-05T13:30:00+08:00",
+          "transport": "metro"
+        },
+        {
+          "display_name": "中山桥",
+          "end": "2026-12-05T14:23:00+08:00",
+          "indoor": false,
+          "kind": "activity",
+          "node_id": "w2-93d032f1-n02",
+          "place_tag": "landmark",
+          "source": {
+            "is_mock": true,
+            "license": null,
+            "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+            "retrieved_at": "2026-12-01T00:00:00+08:00",
+            "type": "simulated"
+          },
+          "start": "2026-12-05T13:58:00+08:00"
+        },
+        {
+          "display_name": "中山桥 → 兰州大学城关校区西区正门",
+          "end": "2026-12-05T14:53:00+08:00",
+          "kind": "transit",
+          "node_id": "w2-93d032f1-n03",
+          "source": {
+            "is_mock": true,
+            "license": null,
+            "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+            "retrieved_at": "2026-12-01T00:00:00+08:00",
+            "type": "simulated"
+          },
+          "start": "2026-12-05T14:23:00+08:00",
+          "transport": "metro"
+        }
+      ],
+      "rule_result": {
+        "candidate_id": "w2-93d032f1",
+        "fixture_version": "lzu-poi-1.0.0",
+        "input_fingerprint": "76b0afba",
+        "missing_fields": [],
+        "reasons": [],
+        "status": "feasible"
+      },
+      "score": {
+        "group_score": 0.25,
+        "members": {
+          "m01": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          },
+          "m02": {
+            "coverage": 1.0,
+            "matched_tags": [
+              "outdoor"
+            ],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          },
+          "m03": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          },
+          "m04": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          }
+        },
+        "min_member_score": 0.0
+      },
+      "source": {
+        "is_mock": true,
+        "license": null,
+        "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+        "retrieved_at": "2026-12-01T00:00:00+08:00",
+        "type": "simulated"
+      },
+      "team_cost": 4400,
+      "window": {
+        "end": "2026-12-05T14:53:00+08:00",
+        "start": "2026-12-05T13:30:00+08:00"
+      }
+    },
+    {
+      "candidate_id": "w2-8a15b113",
+      "cost_per_member": {
+        "m01": 1400,
+        "m02": 1400,
+        "m03": 1400,
+        "m04": 1400
+      },
+      "display_name": "小西湖公园",
+      "nodes": [
+        {
+          "display_name": "兰州大学城关校区西区正门 → 小西湖公园",
+          "end": "2026-12-05T14:01:00+08:00",
+          "kind": "transit",
+          "node_id": "w2-8a15b113-n01",
+          "source": {
+            "is_mock": true,
+            "license": null,
+            "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+            "retrieved_at": "2026-12-01T00:00:00+08:00",
+            "type": "simulated"
+          },
+          "start": "2026-12-05T13:30:00+08:00",
+          "transport": "metro"
+        },
+        {
+          "display_name": "小西湖公园",
+          "end": "2026-12-05T14:36:00+08:00",
+          "indoor": false,
+          "kind": "activity",
+          "node_id": "w2-8a15b113-n02",
+          "place_tag": "park",
+          "source": {
+            "is_mock": true,
+            "license": null,
+            "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+            "retrieved_at": "2026-12-01T00:00:00+08:00",
+            "type": "simulated"
+          },
+          "start": "2026-12-05T14:01:00+08:00"
+        },
+        {
+          "display_name": "小西湖公园 → 兰州大学城关校区西区正门",
+          "end": "2026-12-05T15:09:00+08:00",
+          "kind": "transit",
+          "node_id": "w2-8a15b113-n03",
+          "source": {
+            "is_mock": true,
+            "license": null,
+            "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+            "retrieved_at": "2026-12-01T00:00:00+08:00",
+            "type": "simulated"
+          },
+          "start": "2026-12-05T14:36:00+08:00",
+          "transport": "metro"
+        }
+      ],
+      "rule_result": {
+        "candidate_id": "w2-8a15b113",
+        "fixture_version": "lzu-poi-1.0.0",
+        "input_fingerprint": "fdce4375",
+        "missing_fields": [],
+        "reasons": [],
+        "status": "feasible"
+      },
+      "score": {
+        "group_score": 0.25,
+        "members": {
+          "m01": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          },
+          "m02": {
+            "coverage": 1.0,
+            "matched_tags": [
+              "outdoor"
+            ],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          },
+          "m03": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          },
+          "m04": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          }
+        },
+        "min_member_score": 0.0
+      },
+      "source": {
+        "is_mock": true,
+        "license": null,
+        "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+        "retrieved_at": "2026-12-01T00:00:00+08:00",
+        "type": "simulated"
+      },
+      "team_cost": 5600,
+      "window": {
+        "end": "2026-12-05T15:09:00+08:00",
+        "start": "2026-12-05T13:30:00+08:00"
+      }
+    },
+    {
+      "candidate_id": "w2-6f5ed2b9",
+      "cost_per_member": {
+        "m01": 400,
+        "m02": 400,
+        "m03": 400,
+        "m04": 400
+      },
+      "display_name": "兰州市博物馆",
+      "nodes": [
+        {
+          "display_name": "兰州大学城关校区西区正门 → 兰州市博物馆",
+          "end": "2026-12-05T13:48:00+08:00",
+          "kind": "transit",
+          "node_id": "w2-6f5ed2b9-n01",
+          "source": {
+            "is_mock": true,
+            "license": null,
+            "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+            "retrieved_at": "2026-12-01T00:00:00+08:00",
+            "type": "simulated"
+          },
+          "start": "2026-12-05T13:30:00+08:00",
+          "transport": "metro"
+        },
+        {
+          "display_name": "兰州市博物馆",
+          "end": "2026-12-05T14:48:00+08:00",
+          "indoor": true,
+          "kind": "activity",
+          "node_id": "w2-6f5ed2b9-n02",
+          "place_tag": "museum",
+          "source": {
+            "is_mock": true,
+            "license": null,
+            "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+            "retrieved_at": "2026-12-01T00:00:00+08:00",
+            "type": "simulated"
+          },
+          "start": "2026-12-05T13:48:00+08:00"
+        },
+        {
+          "display_name": "兰州市博物馆 → 兰州大学城关校区西区正门",
+          "end": "2026-12-05T15:08:00+08:00",
+          "kind": "transit",
+          "node_id": "w2-6f5ed2b9-n03",
+          "source": {
+            "is_mock": true,
+            "license": null,
+            "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+            "retrieved_at": "2026-12-01T00:00:00+08:00",
+            "type": "simulated"
+          },
+          "start": "2026-12-05T14:48:00+08:00",
+          "transport": "metro"
+        }
+      ],
+      "rule_result": {
+        "candidate_id": "w2-6f5ed2b9",
+        "fixture_version": "lzu-poi-1.0.0",
+        "input_fingerprint": "df984ab0",
+        "missing_fields": [],
+        "reasons": [],
+        "status": "feasible"
+      },
+      "score": {
+        "group_score": 0.0,
+        "members": {
+          "m01": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          },
+          "m02": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [
+              "outdoor"
+            ],
+            "used_neutral_score": false
+          },
+          "m03": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          },
+          "m04": {
+            "coverage": 0.0,
+            "matched_tags": [],
+            "unmatched_tags": [],
+            "used_neutral_score": false
+          }
+        },
+        "min_member_score": 0.0
+      },
+      "source": {
+        "is_mock": true,
+        "license": null,
+        "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+        "retrieved_at": "2026-12-01T00:00:00+08:00",
+        "type": "simulated"
+      },
+      "team_cost": 1600,
+      "window": {
+        "end": "2026-12-05T15:08:00+08:00",
+        "start": "2026-12-05T13:30:00+08:00"
+      }
+    }
+  ],
+  "locked_plan": {
+    "candidate_id": "w2-93d032f1",
+    "version": "v1"
+  },
+  "confirmation_progress": {
+    "mode": "member_confirmation",
+    "confirmed_member_ids": [
+      "m01",
+      "m02",
+      "m03",
+      "m04"
+    ],
+    "required_count": 4
+  },
+  "restart_verified_members": 4
+}

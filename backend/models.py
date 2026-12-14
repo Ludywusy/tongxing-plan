@@ -46,6 +46,10 @@ class JoinRoomRequest(RequestModel):
         return value.upper()
 
 
+class ExtractionRequest(RequestModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
 class TimeWindow(RequestModel):
     start: str
     end: str

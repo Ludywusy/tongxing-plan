@@ -4,11 +4,12 @@ import copy
 import json
 from pathlib import Path
 
-from algorithm.conflict_detector import detect
-from scratch.draft_validator import validate_draft, dto_equal
+from algorithm.conflict_detector import detect_resolved
+from algorithm.draft_validator import validate_draft, dto_equal
+from algorithm.planner_service import build_service_result
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = json.loads((ROOT / "scratch/preference-draft-cases.json").read_text(
+CASES = json.loads((ROOT / "schemas/preference-draft-cases.json").read_text(
     encoding="utf-8"))
 
 
@@ -49,14 +50,20 @@ def check_dto_equivalence():
 def check_detector_integration():
     case = CASES["cases"][0]
     result = validate_draft(case["draft"], CASES["room_date"])
-    fixture = json.loads((ROOT / "fixtures/demo-trip.json").read_text(
+    fixture = json.loads((ROOT / "fixtures/week4-benchmark-input.json").read_text(
         encoding="utf-8"))
-    member = fixture["members"][0]
-    for key, value in result["dto"].items():
-        member[key] = value
-    candidate_id = fixture["candidates"][0]["candidate_id"]
-    report = detect(fixture, candidate_id)
-    return report["status"]
+    fixture["members"][0].update(result["dto"])
+    candidates = build_service_result(fixture)["candidates"]
+    if not candidates:
+        return False
+    # 只改变本人费用，避免跨日期样例引入无关的时间冲突。
+    trip = candidates[0]
+    trip["cost_per_member"]["m01"] = 8000
+    at_limit = detect_resolved(fixture, trip)
+    trip["cost_per_member"]["m01"] = 8100
+    over_limit = detect_resolved(fixture, trip)
+    return (at_limit["status"] == "feasible" and over_limit["status"] == "infeasible"
+            and [reason["rule_id"] for reason in over_limit["reasons"]] == ["R-BUD-01"])
 
 
 def check_correction():
@@ -64,19 +71,19 @@ def check_correction():
     draft = copy.deepcopy(case["draft"])
     fields = draft["fields"]
     fields["available_windows"].update({
-        "status": "resolved",
+        "state": "resolved",
         "value": [{"start": "2026-12-05T13:30:00+08:00",
                    "end": "2026-12-05T17:00:00+08:00"}],
     })
-    fields["budget_cap"]["status"] = "resolved"
+    fields["budget_cap"]["state"] = "resolved"
     fields["budget_basis"].update({
-        "status": "resolved",
+        "state": "resolved",
         "value": {"includes_transport": True, "scope": "per_person",
                   "share_rule": None},
     })
     fields["allowed_transport"].update({
-        "status": "resolved", "value": ["metro", "bus"]})
-    fields["taboo_tags"].update({"status": "resolved", "value": []})
+        "state": "resolved", "value": ["metro", "bus"], "raw_text": "地铁或公交"})
+    fields["taboo_tags"].update({"state": "resolved", "value": []})
     result = validate_draft(draft, CASES["room_date"])
     return result["ready"], result["dto"] is not None
 
@@ -102,11 +109,15 @@ def main():
     print("码或 ready 不符:", len(failures))
     for item in failures:
         print("  ", item)
-    print("DTO 归一等价:", check_dto_equivalence())
-    print("补答后转 ready:", check_correction())
-    print("起止相等被拦:", check_equal_start_end())
-    print("检测器接入状态:", check_detector_integration())
-    return 1 if failures else 0
+    checks = {
+        "DTO 归一等价": check_dto_equivalence(),
+        "补答后转 ready": check_correction() == (True, True),
+        "起止相等被拦": check_equal_start_end(),
+        "80 元通过、81 元仅触发预算超限": check_detector_integration(),
+    }
+    for title, passed in checks.items():
+        print(title, passed)
+    return 1 if failures or not all(checks.values()) else 0
 
 
 if __name__ == "__main__":

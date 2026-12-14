@@ -17,7 +17,7 @@
 
 ## 2. 固定输入
 
-输入文件 `scratch/week4-benchmark-input.json`，由 `fixtures/demo-trip.json` 派生：房间日期与四人可用窗从 11-21 对齐到 12-05，去掉 1.1 的候选与雨天事件，保留房间日期、时区、出发点和四份已确认偏好。
+输入文件 `fixtures/week4-benchmark-input.json`，由 `fixtures/demo-trip.json` 派生：房间日期与四人可用窗从 11-21 对齐到 12-05，去掉 1.1 的候选与雨天事件，保留房间日期、时区、出发点和四份已确认偏好。
 
 | 成员 | 可用窗 | 预算上限 | 交通 | 禁忌 | 兴趣 |
 | --- | --- | --- | --- | --- | --- |
@@ -31,7 +31,7 @@
 ## 3. 复跑命令
 
 ```powershell
-python -c "import json; from algorithm.planner_service import build_service_result as b; r=b(json.load(open('scratch/week4-benchmark-input.json',encoding='utf-8')),data_root='.'); print(r['candidate_batch']['candidate_batch_id'],r['service_fingerprint'],r['baseline_fingerprint'])"
+python -c "import json; from algorithm.planner_service import build_service_result as b; r=b(json.load(open('fixtures/week4-benchmark-input.json',encoding='utf-8')),data_root='.'); print(r['candidate_batch']['candidate_batch_id'],r['service_fingerprint'],r['baseline_fingerprint'])"
 ```
 
 ## 4. 批次元数据

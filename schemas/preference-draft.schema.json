@@ -75,24 +75,14 @@
     }
   },
   "$defs": {
-    "status": {
-      "type": "string",
-      "enum": [
-        "resolved",
-        "missing",
-        "ambiguous",
-        "conflict"
-      ],
-      "description": "resolved 表示抽取已确定，仍须过规则校验；missing 缺项；ambiguous 语义待确认；conflict 输入内部矛盾。"
-    },
     "meta": {
       "type": "object",
       "required": [
-        "status"
+        "state"
       ],
       "properties": {
-        "status": {
-          "$ref": "#/$defs/status"
+        "state": {
+          "$ref": "#/$defs/state"
         },
         "raw_text": {
           "type": [
@@ -100,6 +90,40 @@
             "null"
           ],
           "description": "触发该字段的原文片段，未出现时为 null。"
+        },
+        "value": {}
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "state": {
+            "const": "resolved"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "not": {
+              "type": "null"
+            }
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "state": {
+              "const": "missing"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "value": {
+              "type": "null"
+            }
+          }
         }
       }
     },
@@ -338,7 +362,8 @@
                 "enum": [
                   "must",
                   "prefer",
-                  "none"
+                  "none",
+                  "unsure"
                 ]
               }
             }
@@ -373,7 +398,8 @@
       "properties": {
         "field": {
           "type": "string",
-          "description": "字段路径，如 /fields/budget_cap。"
+          "description": "字段级 JSON Pointer，时间窗可定位到 /fields/available_windows/value/0/end。",
+          "pattern": "^/fields/(available_windows(/value/(0|[1-9][0-9]*)/(start|end))?|budget_cap|budget_basis|allowed_transport|taboo_tags|must_visit_tags|interest_tags|interest_weight|walk_tolerance|declared_level)$"
         },
         "code": {
           "$ref": "#/$defs/issueCode"
@@ -397,6 +423,96 @@
           ],
           "description": "触发问题的原文依据，字段未出现时为 null。"
         }
+      }
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "resolved",
+        "missing",
+        "ambiguous",
+        "conflict"
+      ],
+      "description": "resolved 表示抽取已确定，仍须过规则校验；missing 缺项；ambiguous 语义待确认；conflict 输入内部矛盾。"
+    },
+    "nonempty": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "nonnegativeInteger": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonempty"
+      },
+      "uniqueItems": true
+    },
+    "availableWindows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/window"
+      }
+    },
+    "budgetBasis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "includes_transport": {
+          "const": true
+        },
+        "scope": {
+          "const": "per_person"
+        },
+        "share_rule": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "includes_transport",
+        "scope",
+        "share_rule"
+      ]
+    },
+    "allowedTransport": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "metro",
+          "bus",
+          "taxi",
+          "walk",
+          "bicycle"
+        ]
+      }
+    },
+    "interestWeight": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/nonempty"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/nonnegativeInteger"
+      }
+    },
+    "declaredLevel": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/nonempty"
+      },
+      "additionalProperties": {
+        "enum": [
+          "must",
+          "prefer",
+          "none",
+          "unsure"
+        ]
       }
     }
   }

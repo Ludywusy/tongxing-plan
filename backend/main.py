@@ -12,10 +12,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import StringConstraints
 from starlette.exceptions import HTTPException
 
+from backend.extraction import extract_preferences
+from backend.extraction_provider import ExtractionProvider
 from backend.models import (
     BatchRequest, ConfirmationRequest, ConfirmationResult, CreateRoomRequest, CreatedRoom, ErrorResponse,
-    JoinRoomRequest, Membership, PreferencesRequest, PublishCandidatesRequest, RoomSnapshot, SavedPreferences,
-    SelectionRequest, SelectionResult, VoteRequest,
+    ExtractionRequest, JoinRoomRequest, Membership, PreferencesRequest, PublishCandidatesRequest,
+    RoomSnapshot, SavedPreferences, SelectionRequest, SelectionResult, VoteRequest,
 )
 from backend.rules_adapter import project_members, summarize_preferences
 from backend.storage import RoomStore, StorageError
@@ -68,6 +70,8 @@ def validation_field(error: dict) -> dict[str, str]:
 
     if kind == "extra_forbidden":
         message = "此字段不允许由客户端传入。"
+    elif field == "text":
+        message = "请填写 1–2000 个字符的出行偏好。"
     elif field == "allowed_transport":
         message = "请至少选择一种可接受的交通方式。"
     elif field == "taboo_tags":
@@ -122,9 +126,10 @@ def public_snapshot(state: dict) -> dict:
     }
 
 
-def create_app(db_path: str | Path | None = None) -> FastAPI:
+def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvider | None = None) -> FastAPI:
     """测试可传独立文件路径。正常启动从 TONGXING_ROOM_DB 读取空间。"""
     path = Path(db_path if db_path is not None else os.environ.get("TONGXING_ROOM_DB", DEFAULT_DB))
+    provider = extractor or ExtractionProvider()
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -165,6 +170,11 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     def join_room(payload: JoinRoomRequest, key: IdempotencyKey,
                   store: Annotated[RoomStore, Depends(get_store)]) -> dict:
         return store.join_room(payload.model_dump(mode="json"), key)
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/preferences/me/extract",
+                      responses={503: {"model": ErrorResponse}, 409: {"model": ErrorResponse}})
+    async def extract(room_id: str, payload: ExtractionRequest, token: MemberToken, store: Store) -> dict:
+        return await extract_preferences(store, provider, room_id, token, payload.text)
 
     @application.put(f"{API_PREFIX}/rooms/{{room_id}}/preferences/me", response_model=SavedPreferences)
     def save_preferences(room_id: str, payload: PreferencesRequest, token: MemberToken, store: Store) -> dict:

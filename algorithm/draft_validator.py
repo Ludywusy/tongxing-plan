@@ -2,23 +2,23 @@
 
 import json
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+from algorithm.conflict_detector import parse_time
 from core.transport_codes import CANONICAL, normalize_transports
 
 ROOT = Path(__file__).resolve().parents[1]
 POI = json.loads((ROOT / "data/poi.json").read_text(encoding="utf-8"))
-CODES = json.loads((ROOT / "schemas/transport-codes.json").read_text(
-    encoding="utf-8"))
+ROOM_ZONE = ZoneInfo("Asia/Shanghai")
 
 KNOWN_TAGS = frozenset(
     {p["category"] for p in POI["pois"] if p.get("category")}
     | {p["environment"] for p in POI["pois"] if p.get("environment")}
     | {"gallery", "bookstore", "museum", "library", "park", "landmark"}
 )
-TRANSPORT_ALIASES = CODES["aliases"]
+INTEREST_TAGS = KNOWN_TAGS | {"photo", "exhibition", "craft"}
 TIME_RELATIVE = ("昨天", "今天", "明天", "前天", "后天", "上周", "这周", "下周")
 VAGUE_CHOICE = ("都行", "随便", "均可", "都可以", "任意")
-SCOPE_WORDS = ("总共", "一共", "全体", "四人", "全组", "我们")
 REQUIRED = ("available_windows", "budget_cap", "budget_basis",
             "allowed_transport", "taboo_tags")
 OPTIONAL_DEFAULT = {
@@ -31,15 +31,17 @@ OPTIONAL_DEFAULT = {
 
 
 def field_of(draft, name):
-    return draft["fields"][name]
+    return draft["fields"].get(name, {})
 
 
 def status_of(draft, name):
-    return field_of(draft, name)["status"]
+    field = field_of(draft, name)
+    # 早期离线样例使用 status，新草稿和响应统一使用 state。
+    return field.get("state", field.get("status", "missing"))
 
 
 def value_of(draft, name):
-    return field_of(draft, name)["value"]
+    return field_of(draft, name).get("value")
 
 
 def raw_of(draft, name):
@@ -59,156 +61,118 @@ def make_issue(name, code, question, evidence, options=None):
 
 
 def check_windows(draft, room_date):
-    status = status_of(draft, "available_windows")
-    value = value_of(draft, "available_windows")
+    state = status_of(draft, "available_windows")
+    windows = value_of(draft, "available_windows") or []
     raw = raw_of(draft, "available_windows")
-    if status == "conflict" or (
-        isinstance(value, list) and value and any(
-            w.get("end", "") <= w.get("start", "") for w in value
-        )
-    ):
-        return [make_issue(
-            "available_windows", "TIME_REVERSED",
-            "结束时间早于开始时间，请确认正确的时段。", raw,
-            ["13:30-17:00", "13:30-18:00"])]
-    if status in ("missing", "ambiguous") or not value:
-        if raw and any(w in raw for w in TIME_RELATIVE):
+    issues = []
+    for index, window in enumerate(windows):
+        times = {}
+        for key in ("start", "end"):
+            path = f"available_windows/value/{index}/{key}"
+            try:
+                instant = parse_time(window[key]).astimezone(ROOM_ZONE)
+            except (KeyError, ValueError, OverflowError):
+                issues.append(make_issue(path, "TIME_INCOMPLETE",
+                                         "请核对时间和时区。", raw))
+                continue
+            times[key] = instant
+            if instant.date().isoformat() != room_date:
+                issues.append(make_issue(path, "DATE_CONFLICT",
+                                         f"请确认时间是否在房间日期 {room_date} 内。", raw))
+        if len(times) == 2 and times["end"] <= times["start"]:
+            issues.append(make_issue(
+                f"available_windows/value/{index}/end", "TIME_REVERSED",
+                "结束时间必须晚于开始时间，请确认正确的起止时间。", raw))
+    if issues:
+        return issues
+    if state != "resolved" or not windows:
+        if raw and any(word in raw for word in TIME_RELATIVE):
             return [make_issue(
                 "available_windows", "DATE_CONFLICT",
-                "房间出行日期是 " + room_date + "，您说的日期是指哪一天？",
-                raw, [room_date, room_date])]
+                f"房间出行日期是 {room_date}，请确认时间窗日期。", raw, [room_date])]
         return [make_issue(
             "available_windows", "TIME_INCOMPLETE",
-            "请给出完整的开始和结束时间，例如下午一点半到五点半。",
-            raw, ["13:30-17:00", "13:30-18:00"])]
-    bad_dates = [w for w in value if w["start"][:10] != room_date
-                 or w["end"][:10] != room_date]
-    if bad_dates:
-        return [make_issue(
-            "available_windows", "DATE_CONFLICT",
-            "房间出行日期是 " + room_date + "，请确认时间窗日期。",
-            raw, [room_date])]
+            "请给出完整的开始和结束时间，例如下午一点半到五点半。", raw)]
     return []
 
 
 def check_budget(draft):
-    status = status_of(draft, "budget_cap")
+    state = status_of(draft, "budget_cap")
     value = value_of(draft, "budget_cap")
     raw = raw_of(draft, "budget_cap")
-    if status == "missing" and value is None and not raw:
+    basis = value_of(draft, "budget_basis") or {}
+    basis_state = status_of(draft, "budget_basis")
+    valid_basis = (basis_state == "resolved" and basis.get("includes_transport") is True
+                   and basis.get("scope") == "per_person" and basis.get("share_rule") is None)
+    if not valid_basis and (value is not None or basis_state != "missing"):
         return [make_issue(
-            "budget_cap", "FIELD_MISSING",
-            "请填写个人预算上限，以人民币整数分计。", None)]
-    if status == "ambiguous" and value is None:
-        return [make_issue(
-            "budget_cap", "BUDGET_UNIT_UNCLEAR",
-            "预算请给一个确定的整数金额，是否以元计？", raw,
-            ["80", "90", "100"])]
-    basis = value_of(draft, "budget_basis")
-    if (status == "ambiguous" or
-        not isinstance(basis, dict) or
-        basis.get("includes_transport") is not True or
-        basis.get("scope") != "per_person"):
-        if raw and any(w in raw for w in SCOPE_WORDS):
-            question = "这是您个人的上限吗，是否包含来回交通？"
-        else:
-            question = "请确认预算是个人上限并包含往返交通。"
-        return [make_issue(
-            "budget_cap", "BUDGET_SCOPE_UNCLEAR", question, raw,
-            ["个人上限且含往返交通", "个人上限但不含交通", "四人总预算"])]
+            "budget_cap", "BUDGET_SCOPE_UNCLEAR",
+            "请确认预算是个人上限并包含往返交通。", raw or raw_of(draft, "budget_basis"))]
+    if state == "missing":
+        return [make_issue("budget_cap", "FIELD_MISSING",
+                           "请填写含往返交通的个人预算上限。", raw)]
+    if state != "resolved" or value is None:
+        return [make_issue("budget_cap", "BUDGET_UNIT_UNCLEAR",
+                           "请确认具体的预算金额和单位。", raw)]
     return []
 
 
 def check_transport(draft):
-    status = status_of(draft, "allowed_transport")
-    value = value_of(draft, "allowed_transport") or []
+    state = status_of(draft, "allowed_transport")
+    value = normalize_transports(value_of(draft, "allowed_transport") or [])
     raw = raw_of(draft, "allowed_transport")
-    if status == "missing" or not value:
-        if raw and any(w in raw for w in VAGUE_CHOICE):
-            return [make_issue(
-                "allowed_transport", "TRANSPORT_VAGUE",
-                "请确认可以接受哪些交通方式。", raw,
-                ["地铁", "公交", "打车", "步行", "自行车"])]
-        return [make_issue(
-            "allowed_transport", "FIELD_MISSING",
-            "请选择至少一种可接受的交通方式。", raw)]
-    unknown = [v for v in value
-               if v not in CANONICAL and v not in TRANSPORT_ALIASES]
-    if unknown:
-        word = unknown[0]
-        return [make_issue(
-            "allowed_transport", "TRANSPORT_UNKNOWN",
-            word + "不在可选交通中，请从地铁、公交、打车、步行、"
-            "自行车中选择。", raw,
-            ["地铁", "公交", "打车", "步行", "自行车"])]
-    if status == "ambiguous" and any(w in raw for w in VAGUE_CHOICE):
-        return [make_issue(
-            "allowed_transport", "TRANSPORT_VAGUE",
-            "请确认可以接受哪些交通方式。", raw,
-            ["地铁", "公交", "打车", "步行", "自行车"])]
-    return []
+    if any(code not in CANONICAL for code in value):
+        code = "TRANSPORT_UNKNOWN"
+    elif state in ("ambiguous", "conflict") or any(word in (raw or "") for word in VAGUE_CHOICE):
+        code = "TRANSPORT_VAGUE"
+    elif state == "missing" or not value:
+        code = "FIELD_MISSING"
+    else:
+        return []
+    return [make_issue("allowed_transport", code, "请确认可以接受哪些交通方式。",
+                       raw, list(CANONICAL))]
 
 
 def check_taboo(draft):
-    status = status_of(draft, "taboo_tags")
+    state = status_of(draft, "taboo_tags")
     value = value_of(draft, "taboo_tags")
     raw = raw_of(draft, "taboo_tags")
     must = value_of(draft, "must_visit_tags") or []
-    overlap = sorted(set(value or []) & set(must))
-    if status == "conflict" or overlap:
-        word = overlap[0] if overlap else ""
-        return [make_issue(
-            "taboo_tags", "TABOO_CONFLICT",
-            word + "同时出现在想去和不想去中，请保留其中一项。", raw,
-            ["想去 " + word, "不去 " + word])]
-    if status == "missing" and value is None:
-        return [make_issue(
-            "taboo_tags", "TABOO_MISSING",
-            "有没有不去的场所类型？没有可以回答无。", raw,
-            ["无", "射手馆", "手工坊"])]
+    if state == "conflict" or set(value or []) & set(must):
+        return [make_issue("taboo_tags", "TABOO_CONFLICT",
+                           "想去和不想去的地点类型有冲突，请确认保留哪一项。", raw)]
+    if state == "missing" or value is None:
+        return [make_issue("taboo_tags", "TABOO_MISSING",
+                           "有没有不去的场所类型？没有可以回答无。", raw)]
     return []
 
 
 def check_unknown_tags(draft):
     issues = []
-    for name in ("must_visit_tags", "interest_tags"):
-        status = status_of(draft, name)
+    for name in ("taboo_tags", "must_visit_tags", "interest_tags"):
         value = value_of(draft, name) or []
-        if status not in ("ambiguous", "conflict"):
-            continue
-        unknown = [v for v in value if v not in KNOWN_TAGS]
-        if unknown:
-            word = unknown[0]
-            issues.append(make_issue(
-                name, "TAG_UNKNOWN",
-                word + "不在数据字典的标签中，请确认想去的地点类型。",
-                raw_of(draft, name), []))
+        known = INTEREST_TAGS if name == "interest_tags" else KNOWN_TAGS
+        if any(tag not in known for tag in value):
+            issues.append(make_issue(name, "TAG_UNKNOWN",
+                                     "请确认无法映射到地点类型的标签。", raw_of(draft, name)))
     return issues
 
 
+def normalized_value(name, value):
+    if name == "allowed_transport":
+        return normalize_transports(value)
+    if name == "budget_basis":
+        return {**value, "share_rule": None}
+    if name.endswith("_tags"):
+        return list(dict.fromkeys(value))
+    return value
+
+
 def build_dto(draft):
-    fields = draft["fields"]
-    dto = {
-        "available_windows": [
-            {"start": w["start"], "end": w["end"]}
-            for w in value_of(draft, "available_windows")
-        ],
-        "budget_cap": value_of(draft, "budget_cap"),
-        "budget_basis": {
-            "includes_transport": True,
-            "scope": "per_person",
-            "share_rule": None,
-        },
-        "allowed_transport": normalize_transports(
-            list(value_of(draft, "allowed_transport"))),
-        "taboo_tags": list(value_of(draft, "taboo_tags")),
-    }
-    for name, maker in OPTIONAL_DEFAULT.items():
-        field = fields.get(name)
-        if field and field["value"] is not None:
-            dto[name] = field["value"]
-        else:
-            dto[name] = maker()
+    dto = {name: maker() for name, maker in OPTIONAL_DEFAULT.items()}
+    for name in (*REQUIRED, *OPTIONAL_DEFAULT):
+        if status_of(draft, name) == "resolved":
+            dto[name] = normalized_value(name, value_of(draft, name))
     return dto
 
 
@@ -219,6 +183,16 @@ def validate_draft(draft, room_date):
     issues.extend(check_transport(draft))
     issues.extend(check_taboo(draft))
     issues.extend(check_unknown_tags(draft))
+    covered = {issue["field"].split("/")[2] for issue in issues}
+    if "budget_cap" in covered:
+        covered.add("budget_basis")
+    if any(issue["code"] == "TABOO_CONFLICT" for issue in issues):
+        covered.add("must_visit_tags")
+    for name in draft["fields"]:
+        state = status_of(draft, name)
+        if name not in covered and state in ("ambiguous", "conflict"):
+            code = "TAG_UNKNOWN" if name.endswith("_tags") else "FIELD_MISSING"
+            issues.append(make_issue(name, code, "请核对该项偏好。", raw_of(draft, name)))
     ready = not issues
     return {
         "ready": ready,

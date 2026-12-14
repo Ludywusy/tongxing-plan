@@ -7,14 +7,14 @@
     {
       "case_id": "C01",
       "focus": "完整文本，所有硬约束可直接确认",
-      "source_text": "我12月5号下午一点半到五点半都有空，预算个人上限80块含来回交通，坐地铁和公交都行，没有禁忌，喜欢看展和书店。",
+      "source_text": "我12月5号下午一点半到五点半都有空，预算个人上限80块含来回交通，可坐地铁或公交，没有禁忌，喜欢看展和书店。",
       "draft": {
         "schema_version": "1.0",
         "room_date": "2026-12-05",
-        "source_text": "我12月5号下午一点半到五点半都有空，预算个人上限80块含来回交通，坐地铁和公交都行，没有禁忌，喜欢看展和书店。",
+        "source_text": "我12月5号下午一点半到五点半都有空，预算个人上限80块含来回交通，可坐地铁或公交，没有禁忌，喜欢看展和书店。",
         "fields": {
           "available_windows": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "12月5号下午一点半到五点半都有空",
             "value": [
               {
@@ -24,12 +24,12 @@
             ]
           },
           "budget_cap": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "个人上限80块",
             "value": 8000
           },
           "budget_basis": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "含来回交通",
             "value": {
               "includes_transport": true,
@@ -38,20 +38,20 @@
             }
           },
           "allowed_transport": {
-            "status": "resolved",
-            "raw_text": "坐地铁和公交都行",
+            "state": "resolved",
+            "raw_text": "可坐地铁或公交",
             "value": [
               "metro",
               "bus"
             ]
           },
           "taboo_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "没有禁忌",
             "value": []
           },
           "interest_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "喜欢看展和书店",
             "value": [
               "gallery",
@@ -59,22 +59,22 @@
             ]
           },
           "must_visit_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_weight": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           },
           "walk_tolerance": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": 0
           },
           "declared_level": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           }
@@ -92,52 +92,52 @@
         "source_text": "我大概下午一点半开始，预算总共80元，交通都行，其他没想好。",
         "fields": {
           "available_windows": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": "大概下午一点半开始",
             "value": null
           },
           "budget_cap": {
-            "status": "ambiguous",
+            "state": "ambiguous",
             "raw_text": "预算总共80元",
             "value": 8000
           },
           "budget_basis": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "allowed_transport": {
-            "status": "ambiguous",
+            "state": "ambiguous",
             "raw_text": "交通都行",
             "value": null
           },
           "taboo_tags": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "must_visit_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_weight": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           },
           "walk_tolerance": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": 0
           },
           "declared_level": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           }
@@ -202,7 +202,7 @@
         "source_text": "下午五点到一点半有空，想去 gallery 但又不想去 gallery，预算80元。",
         "fields": {
           "available_windows": {
-            "status": "conflict",
+            "state": "conflict",
             "raw_text": "下午五点到一点半有空",
             "value": [
               {
@@ -212,58 +212,58 @@
             ]
           },
           "budget_cap": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "预算80元",
             "value": 8000
           },
           "budget_basis": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "allowed_transport": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "taboo_tags": {
-            "status": "conflict",
+            "state": "conflict",
             "raw_text": "想去 gallery 但又不想去 gallery",
             "value": [
               "gallery"
             ]
           },
           "must_visit_tags": {
-            "status": "conflict",
+            "state": "conflict",
             "raw_text": "想去 gallery",
             "value": [
               "gallery"
             ]
           },
           "interest_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_weight": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           },
           "walk_tolerance": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": 0
           },
           "declared_level": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           }
         },
         "issues": [
           {
-            "field": "/fields/available_windows",
+            "field": "/fields/available_windows/value/0/end",
             "code": "TIME_REVERSED",
             "question": "结束时间早于开始时间，请确认正确的时段。",
             "options": [
@@ -295,54 +295,54 @@
         "source_text": "我昨天下午一点到五点有空，预算80元，坐地铁，没有禁忌。",
         "fields": {
           "available_windows": {
-            "status": "ambiguous",
+            "state": "ambiguous",
             "raw_text": "昨天下午一点到五点有空",
             "value": null
           },
           "budget_cap": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "预算80元",
             "value": 8000
           },
           "budget_basis": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "allowed_transport": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "坐地铁",
             "value": [
               "metro"
             ]
           },
           "taboo_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "没有禁忌",
             "value": []
           },
           "must_visit_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_weight": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           },
           "walk_tolerance": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": 0
           },
           "declared_level": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           }
@@ -371,7 +371,7 @@
         "source_text": "下午一点到五点，预算八十块左右，骑车过去。",
         "fields": {
           "available_windows": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "下午一点到五点",
             "value": [
               {
@@ -381,49 +381,49 @@
             ]
           },
           "budget_cap": {
-            "status": "ambiguous",
+            "state": "ambiguous",
             "raw_text": "预算八十块左右",
             "value": null
           },
           "budget_basis": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "allowed_transport": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "骑车过去",
             "value": [
               "bike"
             ]
           },
           "taboo_tags": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "must_visit_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_weight": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           },
           "walk_tolerance": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": 0
           },
           "declared_level": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           }
@@ -464,7 +464,7 @@
         "source_text": "下午一点到五点，坐飞毯，想去 photonic-garden。",
         "fields": {
           "available_windows": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "下午一点到五点",
             "value": [
               {
@@ -474,51 +474,51 @@
             ]
           },
           "budget_cap": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "budget_basis": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "allowed_transport": {
-            "status": "ambiguous",
+            "state": "ambiguous",
             "raw_text": "坐飞毯",
             "value": [
               "飞毯"
             ]
           },
           "taboo_tags": {
-            "status": "missing",
+            "state": "missing",
             "raw_text": null,
             "value": null
           },
           "must_visit_tags": {
-            "status": "ambiguous",
+            "state": "ambiguous",
             "raw_text": "想去 photonic-garden",
             "value": [
               "photonic-garden"
             ]
           },
           "interest_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_weight": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           },
           "walk_tolerance": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": 0
           },
           "declared_level": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           }
@@ -557,7 +557,7 @@
         "source_text": "下午一点半到五点，预算上限8000分含往返交通，地铁，无禁忌。",
         "fields": {
           "available_windows": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "下午一点半到五点",
             "value": [
               {
@@ -567,12 +567,12 @@
             ]
           },
           "budget_cap": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "预算上限8000分",
             "value": 8000
           },
           "budget_basis": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "含往返交通",
             "value": {
               "includes_transport": true,
@@ -581,39 +581,39 @@
             }
           },
           "allowed_transport": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "地铁",
             "value": [
               "metro"
             ]
           },
           "taboo_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": "无禁忌",
             "value": []
           },
           "must_visit_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_tags": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": []
           },
           "interest_weight": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           },
           "walk_tolerance": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": 0
           },
           "declared_level": {
-            "status": "resolved",
+            "state": "resolved",
             "raw_text": null,
             "value": {}
           }
