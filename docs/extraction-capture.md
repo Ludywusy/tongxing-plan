@@ -31,7 +31,7 @@ python -m scripts.capture_extraction --run --split development
 
 ## A 侧对 [D 的复核意见](https://github.com/Ludywusy/tongxing-plan/pull/12) 的处理
 
-**采集口径保持不变。** 从 V3 批次开始，两个阶段的元数据显式记录 `projection_version=extraction-projection-v1`。V1、V2 的投影使用相同的逻辑，历史文件不补写。按[开发集复测报告](../reports/week5-extraction-evaluation.md)分别核对模型识别和服务提交限制。预算拦截仍计入原分母。
+**采集口径保持不变。** 从 V3 批次开始，两个阶段的元数据显式记录 `projection_version=extraction-projection-v1`。V1、V2 的投影使用相同的逻辑，历史文件不补写。按[V3 开发集复测报告](../reports/week5-extraction-v3.md)分别核对模型识别和服务提交限制。预算拦截仍计入原分母。
 
 | 场景 | 模型原始投影 | 服务校验后 |
 | --- | --- | --- |

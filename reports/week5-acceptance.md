@@ -1,6 +1,6 @@
 # 第五周联调记录 · 后端与设备
 
-2026-12-15（北京时间）更新。路线、启动和导出的后端实现见 [3e4bef4](https://github.com/Ludywusy/tongxing-plan/commit/3e4bef44473db432ac755d07bde1b80cb46e498f)。服务端验收用例通过，真实模型已完成两轮开发集评测。四台 Android 真机仍为 **0/4**，C 的匹配 APK 和时段待确认。队内验收尚未完成。
+2026-12-15（北京时间）更新。路线、启动和导出的后端实现见 [3e4bef4](https://github.com/Ludywusy/tongxing-plan/commit/3e4bef44473db432ac755d07bde1b80cb46e498f)。服务端验收用例通过，真实模型已完成三轮开发集评测。四台 Android 真机仍为 **0/4**，C 的匹配 APK 和时段待确认。队内验收尚未完成。
 
 ## 复跑结果
 
@@ -8,8 +8,8 @@
 
 | 范围 | 实际结果 | 可复验证据 |
 | --- | --- | --- |
-| Python 回归 | 后端等 102 项、算法 7 项通过。含新增的上游诊断脱敏和提前停止测试 | [测试代码](../tests) |
-| 真实模型开发集 | V2 30/30 条有效。服务校验后明确字段命中 121/127，应追问覆盖 23/23，额外追问 1 次，无依据填值 0/23 | [两轮结果与复核条件](week5-extraction-evaluation.md) |
+| Python 回归 | 后端等 106 项、算法 7 项通过。新增明确枚举、歧义与冲突、禁忌原因码和原始投影别名测试 | [测试代码](../tests) |
+| 真实模型开发集 | V3 30/30 条有效。服务校验后明确字段命中 122/127，应追问覆盖 23/23，额外追问 0 次，无依据填值 0/23 | [V3 结果与候选版本](week5-extraction-v3.md) · [历史结果](week5-extraction-evaluation.md) |
 | 数据与规则 | 7 份草稿通过、8 份非法输入被拦截。路线复检、POI 数据和个人预算边界通过。40 份抽取输入已通过结构检查 | [采集与评分说明](../docs/extraction-capture.md) |
 | HTTP 服务 | 两个独立 Uvicorn 进程先后打开同一临时 SQLite。四人确认 v1，改选 v2 后重新确认 4/4，启动后重启，四个成员均读回相同 v2 | [脱敏执行快照与路线响应](week5-service-evidence.json) |
 | Android 网络 | 单台 Android 35 模拟器，America/Los_Angeles，使用 Android 的 HttpURLConnection 发送 48 次请求，四个身份均可恢复。通知 SHA-256 与电脑复跑一致 | [模拟器摘要](week5-android-http.json) |
@@ -44,7 +44,7 @@ python -m scripts.verify_week5_android --emulator emulator-5554
 
 ## 签收缺口
 
-- A 已用第二版提示词和新规则完成 30 条开发集复测。待 B、D 核对预算口径与交通映射、冻结标注和版本后，D 独立验收 10 条保留集。
+- A 已完成 V3 开发集复测。B 复核交通枚举和未知禁忌边界，D 核对计分与版本。各方回签并冻结后，D 独立验收 10 条保留集。
 - B、D 独立复核候选时刻、分摊与标签口径。未调用真实地图服务，不可将模拟路线用作当日导航。
 - C 提供 APK 源码提交、版本、SHA-256 和设备时段。C、D 按[四机脚本](../docs/week5-four-device-test.md)复验。需记录真实日历导入、通知粘贴、取消无文件及剪贴板写入和非上海时区设备结果。
 - A 在[联调记录 #8](https://github.com/Ludywusy/tongxing-plan/issues/8)协调材料与时间。实际地址、未脱敏记录和凭证仅通过受限渠道交换。
