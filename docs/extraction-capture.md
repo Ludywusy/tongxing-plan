@@ -24,4 +24,7 @@ python -m scripts.capture_extraction --run --split development
 - `model_raw.json` 记录通过草稿结构检查的模型投影和原始追问字段。每条样例只发起一次模型请求。
 - `service_validated.json` 使用该次回复执行 `checked_fields`。模型耗时与含服务校验的总耗时分别记录。结构、上游或超时失败仍记入尝试次数。
 - 只投影明确的五个必填字段。保留明确无禁忌的空列表，未知词用占位符表示。预算口径只记范围和交通标志。追问按字段去重，预算范围问题归入 `budget_basis`，时间子路径归入 `available_windows`。
+- 对 `invalid_response`，新版采集器附上 `failure_stage`。依次区分模型输出解析（`provider_output`）、草稿结构（`draft_schema`）、模型投影（`raw_projection`）、服务校验（`service_validation`）和校验结果投影（`service_projection`）。上游已失败时，下游保留同一失败位置。草稿结构失败时只记首个错误的预定义区域 `section` 和校验关键字 `schema_rule`，不保存动态属性名、错误消息或值。旧批次缺少这些字段，不能据此推断失败原因。
 - 采集不读房间令牌，不记录输入正文、原始回复、问题话术或凭证。合成测试验证工具行为，只有实际调用的独立批次可以报告真实模型指标。
+
+[开发集首轮结果](../reports/week5-extraction-evaluation.md)使用 `preference-extract-v1`。第二轮请先核对输出中的 `preference-extract-v2` 及新规则指纹。后续只比较独立完整批次，注明提示词和服务规则同时发生变化。

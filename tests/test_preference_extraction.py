@@ -148,6 +148,24 @@ class ExtractionTests(unittest.TestCase):
         })
         self.assertTrue(set(result["draft"]).isdisjoint(DRAFT_SCHEMA["properties"]["fields"]["required"]))
 
+    def test_missing_budget_and_scope_are_separate_questions_only_when_both_missing(self):
+        draft = deepcopy(CASES[0]["draft"])
+        draft["fields"]["budget_cap"] = {"state": "missing", "value": None, "raw_text": None}
+        before = self.snapshot()
+        for missing_basis in (False, True):
+            want = {("/fields/budget_cap", "FIELD_MISSING")}
+            if missing_basis:
+                draft["fields"]["budget_basis"] = {"state": "missing", "value": None, "raw_text": None}
+                want.add(("/fields/budget_basis", "FIELD_MISSING"))
+            with self.subTest(missing_basis=missing_basis), patch.object(self.provider, "extract", return_value=draft):
+                result = self.extract(CASES[0]["source_text"])
+                RESPONSE.validate(result)
+                self.assertEqual(result["status"], "needs_clarification")
+                self.assertNotIn("budget_cap", result["draft"])
+                self.assertEqual("budget_basis" in result["draft"], not missing_basis)
+                self.assertEqual({(i["field"], i["code"]) for i in result["issues"]}, want)
+        self.assertEqual(self.snapshot(), before)
+
     def test_unconfirmed_budget_transport_and_taboo(self):
         result = self.extract(CASES[1]["source_text"])
         self.assertEqual(result["fields"]["taboo_tags"], {"state": "missing"})

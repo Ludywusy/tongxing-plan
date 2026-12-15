@@ -104,6 +104,12 @@ def check_budget(draft):
     basis_state = status_of(draft, "budget_basis")
     valid_basis = (basis_state == "resolved" and basis.get("includes_transport") is True
                    and basis.get("scope") == "per_person" and basis.get("share_rule") is None)
+    if state == basis_state == "missing" and value is None:
+        return [
+            make_issue("budget_cap", "FIELD_MISSING", "请填写本次出行的预算上限和单位。", raw),
+            make_issue("budget_basis", "FIELD_MISSING",
+                       "这个上限是每人还是全组的？是否包含往返交通费？", raw_of(draft, "budget_basis")),
+        ]
     if not valid_basis and (value is not None or basis_state != "missing"):
         return [make_issue(
             "budget_cap", "BUDGET_SCOPE_UNCLEAR",

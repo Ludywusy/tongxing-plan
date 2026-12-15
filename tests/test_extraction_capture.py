@@ -58,7 +58,49 @@ class CaptureTests(IsolatedAsyncioTestCase):
             self.upstream.extract.side_effect = ExtractionFailure(cause)
             for observation in await self.pair("C01"):
                 self.assertEqual(observation["status"], result)
-                self.assertEqual(set(observation), {"case_id", "duration_ms", "status"})
+                keys = {"case_id", "duration_ms", "status"}
+                if result == "invalid_response":
+                    keys.add("failure_stage")
+                    self.assertEqual(observation["failure_stage"], "provider_output")
+                self.assertEqual(set(observation), keys)
+
+    async def test_schema_diagnostics_never_include_invalid_data_or_property_names(self):
+        for section, rule in (("fields", "additionalProperties"), ("budget_cap", "type"), ("issues", "enum")):
+            draft = deepcopy(self.samples["C01"]["draft"])
+            if section == "fields":
+                draft["fields"]["private-key"] = "private-value"
+            elif section == "budget_cap":
+                draft["fields"]["budget_cap"]["value"] = "private-value"
+            else:
+                draft["issues"] = [{"code": "private-value", "field": "/fields/budget_cap",
+                                    "question": "private-question"}]
+            with self.subTest(section=section):
+                for row in await self.pair("C01", draft):
+                    self.assertEqual(row["status"], "invalid_response")
+                    self.assertEqual(row["failure_stage"], "draft_schema")
+                    self.assertEqual((row["section"], row["schema_rule"]), (section, rule))
+                    self.assertNotIn("private", json.dumps(row))
+                    self.assertNotIn("fields", row)
+
+    async def test_service_error_keeps_only_valid_model_projection(self):
+        with patch("scripts.capture_extraction.checked_fields", side_effect=ValueError("private-details")):
+            before, after = await self.pair("C01")
+        self.assertEqual(before["status"], "ok")
+        self.assertEqual(after["status"], "invalid_response")
+        self.assertEqual(after["failure_stage"], "service_validation")
+        self.assertNotIn("fields", after)
+        self.assertNotIn("private", json.dumps(after))
+
+    async def test_missing_budget_is_asked_in_two_fields_without_inventing_model_questions(self):
+        draft = deepcopy(self.samples["C01"]["draft"])
+        for name in ("budget_cap", "budget_basis"):
+            draft["fields"][name] = {"state": "missing", "value": None, "raw_text": None}
+        draft["issues"] = []
+        before, after = await self.pair("C01", draft)
+        self.assertEqual(before["follow_ups"], [])
+        self.assertEqual(after["follow_ups"], ["budget_basis", "budget_cap"])
+        self.assertIsNone(after["fields"]["budget_cap"])
+        self.assertIsNone(after["fields"]["budget_basis"])
 
     async def test_development_only_and_score_compatible(self):
         catalogue = load_cases()

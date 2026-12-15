@@ -389,7 +389,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 - `issues[].field` 用 JSON Pointer 指向字段。如 `/fields/budget_cap` 定位预算字段，`/fields/available_windows/value/0/end` 定位第一段结束时间。每条问题需包含 `field`、`code` 和 `question`，可附 `options` 和 `evidence`。交通选项用规范交通码，界面映射成对应的中文标签。证据仅取本次输入片段，字段未出现时可为 `null`，仅随本人响应返回。
 - `status=ready` 要求五个必填字段都已校验，且追问为空。`status=needs_clarification` 表示存在待回答的问题。成员仍需主动核对并保存。正式保存的错误仍沿用第 5 节的点分路径。
 
-“公交地铁都行”需追问 `TRANSPORT_VAGUE`。整组总额、交通费未计入或预算口径未确认时，`BUDGET_SCOPE_UNCLEAR` 定位到 `/fields/budget_cap`。金额与口径经成员核对后再提交。
+“公交地铁都行”需追问 `TRANSPORT_VAGUE`。完全没提预算时，金额与口径分别在 `/fields/budget_cap` 和 `/fields/budget_basis` 返回 `FIELD_MISSING`。已提到预算但整组计价、未计入交通费或口径未确认时，`BUDGET_SCOPE_UNCLEAR` 仍定位到 `/fields/budget_cap`。金额与口径经成员核对后再提交。
 
 [字段草稿 Schema](../schemas/preference-draft.schema.json) 定义模型中间结构 `1.0`、四态、规范值和 11 个原因码。[接口响应 Schema](../schemas/preference-draft-response.schema.json) 定义响应 `preference-draft-v1`，通过相对引用复用字段定义。草稿中的缺项带 `value: null`，响应中的缺项只返回 `state`。D 的标准答案保留 `exact`，与已明确的 `resolved` 对应。追问按标注的 `follow_ups` 核对。预算口径问题的界面路径指向金额控件，评测时按 `BUDGET_SCOPE_UNCLEAR` 映射为 `budget_basis`。
 
@@ -433,7 +433,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
   "extraction": {
     "mode": "mock",
     "model_version": null,
-    "prompt_version": "preference-extract-v1"
+    "prompt_version": "preference-extract-v2"
   },
   "status": "ready",
   "fields": {
@@ -540,7 +540,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
   "extraction": {
     "mode": "mock",
     "model_version": null,
-    "prompt_version": "preference-extract-v1"
+    "prompt_version": "preference-extract-v2"
   },
   "status": "needs_clarification",
   "fields": {

@@ -15,6 +15,7 @@ from core.transport_codes import CANONICAL
 from scripts.evaluate_week4_extraction import FIELDS, ROOT, SPLITS, evaluate, load_cases
 
 STAGES = ("model_raw", "service_validated")
+FIELD_NAMES = frozenset(DRAFT.schema["properties"]["fields"]["properties"])
 
 
 def rule_version():
@@ -56,26 +57,48 @@ def project(result):
     return {"status": "ok", "fields": fields, "follow_ups": sorted(questions)}
 
 
+def schema_failure(error):
+    """只保留受控位置和模式关键字。错误消息、动态属性名与错误值可能包含原文。"""
+    path = list(error.absolute_path)
+    section = "root"
+    if path and path[0] in ("schema_version", "fields", "issues"):
+        section = path[0]
+        if section == "fields" and len(path) > 1 and path[1] in FIELD_NAMES:
+            section = path[1]
+    return {"status": "invalid_response", "failure_stage": "draft_schema",
+            "section": section, "schema_rule": error.validator}
+
+
 async def measure(provider, item, context):
     start = monotonic()
     raw = None
+    stage = "provider_output"
     try:
         raw = await provider.extract(item["text"], context["room_date"], context["timezone"])
-        if not DRAFT.is_valid(raw):
-            raise ExtractionFailure("invalid_output")
-        before = project(raw)
+        stage = "draft_schema"
+        error = next(DRAFT.iter_errors(raw), None)
+        if error is not None:
+            before = schema_failure(error)
+        else:
+            stage = "raw_projection"
+            before = project(raw)
     except ExtractionFailure as exc:
         status = {"timeout": "timeout", "invalid_output": "invalid_response"}.get(str(exc), "upstream_error")
         before = {"status": status}
+        if status == "invalid_response":
+            before["failure_stage"] = stage
     except (ValueError, TypeError, OverflowError, RecursionError):
-        before = {"status": "invalid_response"}
+        before = {"status": "invalid_response", "failure_stage": stage}
     model_ms = round((monotonic() - start) * 1000)
     after = before.copy()
     if before["status"] == "ok":
         try:
-            after = project(checked_fields(raw, item["text"], context["room_date"]))
+            stage = "service_validation"
+            checked = checked_fields(raw, item["text"], context["room_date"])
+            stage = "service_projection"
+            after = project(checked)
         except (ExtractionFailure, ValueError, TypeError, OverflowError, RecursionError):
-            after = {"status": "invalid_response"}
+            after = {"status": "invalid_response", "failure_stage": stage}
     return (dict(before, case_id=item["id"], duration_ms=model_ms),
             dict(after, case_id=item["id"], duration_ms=round((monotonic() - start) * 1000)))
 
