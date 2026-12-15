@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import ssl
 from pathlib import Path
 
 import httpx
@@ -44,7 +45,26 @@ question 是非空的中文问句。每个 code 必须与以下规则匹配。
 
 
 class ExtractionFailure(Exception):
-    """仅携带允许对外返回的原因码。"""
+    """异常字符串仅含对外原因码。采集器可读取脱敏后的上游分类。"""
+
+    def __init__(self, reason, *, http_status=None, category=None):
+        super().__init__(reason)
+        self.http_status = http_status if type(http_status) is int and 100 <= http_status <= 599 else None
+        self.category = category if category in (
+            "connection", "tls", "proxy", "network", "configuration", "refusal",
+        ) else None
+
+
+def transport_category(exc):
+    if isinstance(exc, httpx.ProxyError):
+        return "proxy"
+    if isinstance(exc, httpx.ConnectError):
+        if isinstance(exc.__cause__, ssl.SSLError) or "CERTIFICATE_VERIFY_FAILED" in str(exc):
+            return "tls"
+        return "connection"
+    if isinstance(exc, (httpx.InvalidURL, httpx.UnsupportedProtocol, UnicodeEncodeError)):
+        return "configuration"
+    return "network"
 
 
 class ExtractionProvider:
@@ -78,16 +98,16 @@ class ExtractionProvider:
             async with asyncio.timeout(self.timeout):
                 async with httpx.AsyncClient(timeout=self.timeout) as client:
                     response = await client.post(self.url, headers=headers, json=payload)
-            if response.status_code == 429:
-                raise ExtractionFailure("rate_limited")
-            response.raise_for_status()
+            if not response.is_success:
+                reason = "rate_limited" if response.status_code == 429 else "provider_unavailable"
+                raise ExtractionFailure(reason, http_status=response.status_code)
             message = response.json()["choices"][0]["message"]
             if message.get("refusal"):
-                raise ExtractionFailure("provider_unavailable")
+                raise ExtractionFailure("provider_unavailable", category="refusal")
             return json.loads(message["content"])
         except (TimeoutError, httpx.TimeoutException):
             raise ExtractionFailure("timeout") from None
-        except (httpx.HTTPError, httpx.InvalidURL, UnicodeEncodeError):
-            raise ExtractionFailure("provider_unavailable") from None
+        except (httpx.HTTPError, httpx.InvalidURL, UnicodeEncodeError) as exc:
+            raise ExtractionFailure("provider_unavailable", category=transport_category(exc)) from None
         except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
             raise ExtractionFailure("invalid_output") from None

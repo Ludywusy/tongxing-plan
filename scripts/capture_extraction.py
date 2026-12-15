@@ -16,6 +16,8 @@ from scripts.evaluate_week4_extraction import FIELDS, ROOT, SPLITS, evaluate, lo
 
 STAGES = ("model_raw", "service_validated")
 FIELD_NAMES = frozenset(DRAFT.schema["properties"]["fields"]["properties"])
+# 凭证、余额、访问权限、接口地址或限流问题通常会影响整个批次。
+STOP_HTTP = {401, 402, 403, 404, 407, 429}
 
 
 def rule_version():
@@ -87,6 +89,11 @@ async def measure(provider, item, context):
         before = {"status": status}
         if status == "invalid_response":
             before["failure_stage"] = stage
+        elif status == "upstream_error":
+            if exc.http_status is not None:
+                before["http_status"] = exc.http_status
+            if exc.category is not None:
+                before["upstream_category"] = exc.category
     except (ValueError, TypeError, OverflowError, RecursionError):
         before = {"status": "invalid_response", "failure_stage": stage}
     model_ms = round((monotonic() - start) * 1000)
@@ -128,14 +135,16 @@ async def capture(provider, catalogue, split, limit=None):
             pending = path.with_suffix(".tmp")
             pending.write_text(json.dumps(batch, ensure_ascii=False, indent=2), encoding="utf-8")
             pending.replace(path)
+        if pair[0].get("http_status") in STOP_HTTP:
+            break
     results = {}
     for batch in captures:
         score = evaluate(catalogue, batch, split)
         results[batch["stage"]] = score["outcomes"]
         (target / (batch["stage"] + "-score.json")).write_text(
             json.dumps(score, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"split": split, "attempted": len(items), "output": target.relative_to(ROOT).as_posix(),
-            "outcomes": results}
+    return {"split": split, "attempted": len(captures[0]["observations"]), "planned": len(items),
+            "output": target.relative_to(ROOT).as_posix(), "outcomes": results}
 
 
 def main():
@@ -159,6 +168,8 @@ def main():
                   "has_key": bool(provider.api_key), "prompt_version": PROMPT_VERSION,
                   "rule_version": rule_version(), "dataset_version": catalogue[0]["version"]}
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if args.run and result["attempted"] < result["planned"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

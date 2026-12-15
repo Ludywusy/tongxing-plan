@@ -7,7 +7,9 @@ from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
-from backend.extraction_provider import ExtractionFailure, SAMPLES
+import httpx
+
+from backend.extraction_provider import ExtractionFailure, ExtractionProvider, SAMPLES
 from scripts.capture_extraction import STAGES, capture, measure
 from scripts.evaluate_week4_extraction import load_cases
 
@@ -63,6 +65,57 @@ class CaptureTests(IsolatedAsyncioTestCase):
                     keys.add("failure_stage")
                     self.assertEqual(observation["failure_stage"], "provider_output")
                 self.assertEqual(set(observation), keys)
+
+    async def test_http_status_without_response_body_or_credentials(self):
+        provider = ExtractionProvider()
+        provider.mode, provider.model = "model", "test-model"
+        provider.url, provider.api_key = "https://example.invalid/private-path", "private-key"
+        for code in (400, 401, 402, 403, 404, 407, 422, 429, 500, 503):
+            response = httpx.Response(code, json={"error": "private-reply"})
+            with self.subTest(code=code), patch("httpx.AsyncClient.post", return_value=response) as post:
+                pair = await measure(provider, {"id": "case", "text": "private-text"}, self.context)
+                post.assert_awaited_once()
+                for row in pair:
+                    self.assertEqual(row["status"], "upstream_error")
+                    self.assertEqual(row["http_status"], code)
+                    self.assertNotIn("private", json.dumps(row))
+                    self.assertNotIn("fields", row)
+
+    async def test_transport_categories_are_bounded_and_private(self):
+        provider = ExtractionProvider()
+        provider.mode, provider.model = "model", "test-model"
+        provider.url, provider.api_key = "https://example.invalid", "private-key"
+        for error, category in ((httpx.ProxyError("private"), "proxy"),
+                                (httpx.ConnectError("private"), "connection"),
+                                (httpx.ConnectError("CERTIFICATE_VERIFY_FAILED private"), "tls"),
+                                (httpx.ReadError("private"), "network")):
+            with self.subTest(category=category), patch("httpx.AsyncClient.post", side_effect=error):
+                pair = await measure(provider, {"id": "case", "text": "private-text"}, self.context)
+                for row in pair:
+                    self.assertEqual(row["upstream_category"], category)
+                    self.assertNotIn("http_status", row)
+                    self.assertNotIn("private", json.dumps(row))
+        bad = ExtractionFailure("provider_unavailable", http_status="private", category="private")
+        self.assertIsNone(bad.http_status)
+        self.assertIsNone(bad.category)
+
+    async def test_request_denied_stops_batch_and_scores_attempts_only(self):
+        catalogue = load_cases()
+        with TemporaryDirectory() as temp, patch("scripts.capture_extraction.ROOT", Path(temp)), \
+                patch("scripts.capture_extraction.rule_version", return_value="test-rules"):
+            for code in (401, 402, 403, 404, 407, 429):
+                with self.subTest(code=code):
+                    self.upstream.extract.reset_mock()
+                    self.upstream.extract.side_effect = [self.samples["C01"]["draft"],
+                                                         ExtractionFailure("provider_unavailable", http_status=code)]
+                    result = await capture(self.upstream, catalogue, "development")
+                    self.assertEqual((self.upstream.extract.await_count, result["attempted"], result["planned"]),
+                                     (2, 2, 30))
+                    for stage in STAGES:
+                        path = Path(temp) / result["output"] / (stage + "-score.json")
+                        score = json.loads(path.read_text(encoding="utf-8"))
+                        self.assertEqual((score["attempted"], score["not_run"]), (2, 28))
+                        self.assertEqual(score["outcomes"]["upstream_error"], 1)
 
     async def test_schema_diagnostics_never_include_invalid_data_or_property_names(self):
         for section, rule in (("fields", "additionalProperties"), ("budget_cap", "type"), ("issues", "enum")):

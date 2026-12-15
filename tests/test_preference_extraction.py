@@ -240,6 +240,8 @@ class ExtractionTests(unittest.TestCase):
         for upstream, reason in [
             (httpx.ReadTimeout("private"), "timeout"),
             (httpx.ConnectError("private"), "provider_unavailable"),
+            (httpx.Response(401, request=request, json={"error": "private"}), "provider_unavailable"),
+            (httpx.Response(402, request=request, json={"error": "private"}), "provider_unavailable"),
             (httpx.Response(429, request=request), "rate_limited"),
             (httpx.Response(500, request=request), "provider_unavailable"),
             (httpx.Response(200, request=request, content=b"private"), "invalid_output"),
@@ -250,6 +252,8 @@ class ExtractionTests(unittest.TestCase):
                 result = self.extract("私密输入", status=503)
                 self.assertEqual(result["error"]["code"], "EXTRACTION_UNAVAILABLE")
                 self.assertEqual(result["error"]["details"]["reason"], reason)
+                self.assertNotIn("http_status", result["error"]["details"])
+                self.assertNotIn("upstream_category", result["error"]["details"])
                 self.assertNotIn("private", str(result))
                 self.assertNotIn("私密输入", str(result))
         self.provider.timeout = 0.01
