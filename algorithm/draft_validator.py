@@ -1,11 +1,12 @@
 """把草稿按确定性规则收敛成正式偏好，或给出定位到字段的追问。"""
 
 import json
+import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from algorithm.conflict_detector import parse_time
-from core.transport_codes import CANONICAL, normalize_transports
+from core.transport_codes import ALIASES, CANONICAL, LABELS_ZH, normalize_transports
 
 ROOT = Path(__file__).resolve().parents[1]
 POI = json.loads((ROOT / "data/poi.json").read_text(encoding="utf-8"))
@@ -19,6 +20,11 @@ KNOWN_TAGS = frozenset(
 INTEREST_TAGS = KNOWN_TAGS | {"photo", "exhibition", "craft"}
 TIME_RELATIVE = ("昨天", "今天", "明天", "前天", "后天", "上周", "这周", "下周")
 VAGUE_CHOICE = ("都行", "随便", "均可", "都可以", "任意")
+TRANSPORT_NAMES = {
+    **{code: code for code in CANONICAL},
+    **{label: code for code, label in LABELS_ZH.items()},
+    **ALIASES,
+}
 REQUIRED = ("available_windows", "budget_cap", "budget_basis",
             "allowed_transport", "taboo_tags")
 OPTIONAL_DEFAULT = {
@@ -104,6 +110,12 @@ def check_budget(draft):
     basis_state = status_of(draft, "budget_basis")
     valid_basis = (basis_state == "resolved" and basis.get("includes_transport") is True
                    and basis.get("scope") == "per_person" and basis.get("share_rule") is None)
+    if state == basis_state == "missing" and value is None:
+        return [
+            make_issue("budget_cap", "FIELD_MISSING", "请填写本次出行的预算上限和单位。", raw),
+            make_issue("budget_basis", "FIELD_MISSING",
+                       "这个上限是每人还是全组的？是否包含往返交通费？", raw_of(draft, "budget_basis")),
+        ]
     if not valid_basis and (value is not None or basis_state != "missing"):
         return [make_issue(
             "budget_cap", "BUDGET_SCOPE_UNCLEAR",
@@ -117,13 +129,34 @@ def check_budget(draft):
     return []
 
 
+def explicit_transport_list(raw, value):
+    """只放行有明确分隔符、完整肯定句且与已解析集合一致的枚举。"""
+    if len(value) < 2:
+        return False
+    # 不从任意长句中截取子串，避免忽略否定、例外或另一个未识别的方式。
+    phrase = raw.strip().rstrip("。！!").strip()
+    match = re.fullmatch(
+        r"(?:我)?(?:只接受|只考虑|只选|接受|可选|可坐|坐)?"
+        r"(.+?)[，,]?(?:这([两二三四五])种)?(?:都可以|都行|均可)", phrase)
+    if not match:
+        return False
+    names, count = match.groups()
+    if count and {"两": 2, "二": 2, "三": 3, "四": 4, "五": 5}[count] != len(value):
+        return False
+    parts = re.split(r"以及|或者|[、，,和与或/]", names)
+    listed = {TRANSPORT_NAMES.get(part.strip()) for part in parts}
+    return listed == set(value)
+
+
 def check_transport(draft):
     state = status_of(draft, "allowed_transport")
     value = normalize_transports(value_of(draft, "allowed_transport") or [])
     raw = raw_of(draft, "allowed_transport")
     if any(code not in CANONICAL for code in value):
         code = "TRANSPORT_UNKNOWN"
-    elif state in ("ambiguous", "conflict") or any(word in (raw or "") for word in VAGUE_CHOICE):
+    elif state in ("ambiguous", "conflict"):
+        code = "TRANSPORT_VAGUE"
+    elif any(word in (raw or "") for word in VAGUE_CHOICE) and not explicit_transport_list(raw, value):
         code = "TRANSPORT_VAGUE"
     elif state == "missing" or not value:
         code = "FIELD_MISSING"
@@ -141,6 +174,9 @@ def check_taboo(draft):
     if state == "conflict" or set(value or []) & set(must):
         return [make_issue("taboo_tags", "TABOO_CONFLICT",
                            "想去和不想去的地点类型有冲突，请确认保留哪一项。", raw)]
+    if state == "ambiguous" and value is None:
+        return [make_issue("taboo_tags", "TAG_UNKNOWN",
+                           "请具体说明需要避开的地点类型，或确认没有禁忌。", raw)]
     if state == "missing" or value is None:
         return [make_issue("taboo_tags", "TABOO_MISSING",
                            "有没有不去的场所类型？没有可以回答无。", raw)]

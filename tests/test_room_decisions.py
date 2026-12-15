@@ -15,7 +15,7 @@ from backend.main import create_app
 from test_rooms_api import BASE, ROOM, member_headers
 
 
-class RoomDecisionTests(unittest.TestCase):
+class RoomTestCase(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
         self.db = Path(directory) / "rooms.sqlite3"
@@ -86,6 +86,8 @@ class RoomDecisionTests(unittest.TestCase):
             "candidate_batch_id": batch_id, "candidate_id": candidate_id, "expected_plan_version": version,
         })
 
+
+class RoomDecisionTests(RoomTestCase):
     def test_vote_selection_confirmation_history_and_restart(self):
         self.submit_all(first=self.form(interest_tags=["museum", "private-note"]))
         state = self.ok(self.publish())

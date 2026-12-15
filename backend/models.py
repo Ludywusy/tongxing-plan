@@ -13,7 +13,7 @@ from core.transport_codes import CANONICAL, normalize_transports
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 NonNegativeInt = Annotated[int, Field(ge=0)]
 RoomRole = Literal["organizer", "member"]
-RoomPhase = Literal["collecting", "candidates", "confirming"]
+RoomPhase = Literal["collecting", "candidates", "confirming", "executing"]
 PlanVersion = Annotated[str, StringConstraints(pattern=r"^v[1-9][0-9]*$")]
 Declaration = Literal["must", "prefer", "none", "unsure"]
 
@@ -72,6 +72,26 @@ class TimeWindow(RequestModel):
         start = info.data.get("start")
         if start is not None and parse_time(value) <= parse_time(start):
             raise ValueError("结束时间必须晚于开始时间。")
+        return value
+
+
+class RouteRequest(RequestModel):
+    from_id: NonBlank
+    to_id: NonBlank
+    departure: str
+    mode: NonBlank
+    dataset_version: NonBlank
+
+    @field_validator("departure")
+    @classmethod
+    def require_offset(cls, value: str) -> str:
+        return TimeWindow.require_offset(value)
+
+    @field_validator("mode")
+    @classmethod
+    def require_mode(cls, value: str) -> str:
+        if value not in CANONICAL:
+            raise ValueError("请选择规范交通方式。")
         return value
 
 
@@ -138,6 +158,22 @@ class ConfirmationRequest(RequestModel):
     version: PlanVersion
 
 
+class ExportRequest(ConfirmationRequest):
+    kind: Literal["calendar", "notification"]
+
+
+class ExportConfirmation(ExportRequest):
+    preview_id: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    confirmed: bool
+
+    @field_validator("confirmed")
+    @classmethod
+    def explicit_consent(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("该操作需要本人明确确认。")
+        return value
+
+
 class Membership(BaseModel):
     room_id: str
     phase: Literal["collecting"]
@@ -193,6 +229,7 @@ class SelectionResult(BaseModel):
 
 
 class ConfirmationResult(SelectionResult):
+    phase: Literal["confirming", "executing"]
     accepted_new: bool
 
 
@@ -215,6 +252,23 @@ class VotingProgress(BaseModel):
     recommended_candidate_id: str | None
 
 
+class PublishedPlan(PlanReference):
+    candidate_batch_id: str
+    dataset_version: str
+    display_name: str
+    window: TimeWindow
+    cost_per_member: dict[str, int]
+    team_cost: int
+    nodes: list[dict]
+    source: dict
+    route: dict | None
+
+
+class ActivePlan(PublishedPlan):
+    started_by: str
+    started_at: str
+
+
 class RoomSnapshot(BaseModel):
     room_id: str
     room_name: str
@@ -234,7 +288,7 @@ class RoomSnapshot(BaseModel):
     candidates: list[dict] = Field(default_factory=list)
     selected_plan: PlanReference | None = None
     locked_plan: PlanReference | None = None
-    active_plan: None = None
+    active_plan: ActivePlan | None = None
     confirmation_progress: ConfirmationProgress | None = None
     pending_change: None = None
 

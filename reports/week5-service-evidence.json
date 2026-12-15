@@ -1,0 +1,469 @@
+{
+  "service_commit": "3e4bef4",
+  "scope": "四个独立 HTTP 身份，两个 Uvicorn 进程，共用临时 SQLite，使用合成表单",
+  "input": "fixtures/week5-room-input.json",
+  "device_count": 0,
+  "excluded": [
+    "真实模型",
+    "实测交通",
+    "Flutter APK",
+    "Android 真机导入与粘贴"
+  ],
+  "confirmed": 4,
+  "reload_verified": 4,
+  "rejected": [
+    "STALE_PLAN_VERSION",
+    "CONFIRMATIONS_PENDING",
+    "FORBIDDEN"
+  ],
+  "retry_unchanged": true,
+  "active_plan": {
+    "candidate_id": "w2-66b4c876",
+    "version": "v2",
+    "candidate_batch_id": "b-58f2ac9772504119bb0bf9b66a0122b0",
+    "dataset_version": "lzu-poi-1.0.0",
+    "display_name": "兰州市博物馆 → 甘肃省图书馆总馆东区",
+    "window": {
+      "start": "2026-12-05T13:30:00+08:00",
+      "end": "2026-12-05T16:21:00+08:00"
+    },
+    "cost_per_member": {
+      "m01": 400,
+      "m02": 400,
+      "m03": 400,
+      "m04": 400
+    },
+    "team_cost": 1600,
+    "nodes": [
+      {
+        "display_name": "兰州大学城关校区西区正门 → 兰州市博物馆",
+        "end": "2026-12-05T13:48:00+08:00",
+        "from_id": "campus-lzu-chengguan-west",
+        "kind": "transit",
+        "node_id": "w2-66b4c876-n01",
+        "source": {
+          "is_mock": true,
+          "license": null,
+          "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+          "retrieved_at": "2026-12-01T00:00:00+08:00",
+          "type": "simulated"
+        },
+        "start": "2026-12-05T13:30:00+08:00",
+        "to_id": "poi-lanzhou-museum",
+        "transport": "metro"
+      },
+      {
+        "display_name": "兰州市博物馆",
+        "end": "2026-12-05T14:48:00+08:00",
+        "indoor": true,
+        "kind": "activity",
+        "node_id": "w2-66b4c876-n02",
+        "place_id": "poi-lanzhou-museum",
+        "place_tag": "museum",
+        "source": {
+          "is_mock": true,
+          "license": null,
+          "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+          "retrieved_at": "2026-12-01T00:00:00+08:00",
+          "type": "simulated"
+        },
+        "start": "2026-12-05T13:48:00+08:00"
+      },
+      {
+        "display_name": "兰州市博物馆 → 甘肃省图书馆总馆东区",
+        "end": "2026-12-05T15:08:00+08:00",
+        "from_id": "poi-lanzhou-museum",
+        "kind": "transit",
+        "node_id": "w2-66b4c876-n03",
+        "source": {
+          "is_mock": true,
+          "license": null,
+          "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+          "retrieved_at": "2026-12-01T00:00:00+08:00",
+          "type": "simulated"
+        },
+        "start": "2026-12-05T14:48:00+08:00",
+        "to_id": "poi-library-east",
+        "transport": "bus"
+      },
+      {
+        "display_name": "甘肃省图书馆总馆东区",
+        "end": "2026-12-05T15:53:00+08:00",
+        "indoor": true,
+        "kind": "activity",
+        "node_id": "w2-66b4c876-n04",
+        "place_id": "poi-library-east",
+        "place_tag": "library",
+        "source": {
+          "is_mock": true,
+          "license": null,
+          "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+          "retrieved_at": "2026-12-01T00:00:00+08:00",
+          "type": "simulated"
+        },
+        "start": "2026-12-05T15:08:00+08:00"
+      },
+      {
+        "display_name": "甘肃省图书馆总馆东区 → 兰州大学城关校区西区正门",
+        "end": "2026-12-05T16:21:00+08:00",
+        "from_id": "poi-library-east",
+        "kind": "transit",
+        "node_id": "w2-66b4c876-n05",
+        "source": {
+          "is_mock": true,
+          "license": null,
+          "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+          "retrieved_at": "2026-12-01T00:00:00+08:00",
+          "type": "simulated"
+        },
+        "start": "2026-12-05T15:53:00+08:00",
+        "to_id": "campus-lzu-chengguan-west",
+        "transport": "walk"
+      }
+    ],
+    "source": {
+      "is_mock": true,
+      "license": null,
+      "note": "费用与营业取自候选枚举所用数据版本，许可未确认时留空。",
+      "retrieved_at": "2026-12-01T00:00:00+08:00",
+      "type": "simulated"
+    },
+    "route": {
+      "cost_per_member": {
+        "m01": 400,
+        "m02": 400,
+        "m03": 400,
+        "m04": 400
+      },
+      "dataset_version": "lzu-poi-1.0.0",
+      "duration_minutes": 171,
+      "map": {
+        "has_verified_coordinates": false,
+        "label": "路线示意，时间与连线均非实测导航",
+        "mode": "ordered_node_schematic"
+      },
+      "meeting_point": "兰州大学城关校区西区正门",
+      "mode": "offline_simulated",
+      "node_order": [
+        "campus-lzu-chengguan-west",
+        "poi-lanzhou-museum",
+        "poi-library-east",
+        "campus-lzu-chengguan-west"
+      ],
+      "team_cost": 1600,
+      "timeline": [
+        {
+          "actual_cost_cents": null,
+          "actual_cost_status": "unknown",
+          "actual_duration_minutes": null,
+          "amount_cents": 200,
+          "basis": "per_person",
+          "cost_per_member": {
+            "m01": 200,
+            "m02": 200,
+            "m03": 200,
+            "m04": 200
+          },
+          "dataset_version": "lzu-poi-1.0.0",
+          "display_name": "兰州大学城关校区西区正门 → 兰州市博物馆",
+          "duration_minutes": 18,
+          "end": "2026-12-05T13:48:00+08:00",
+          "from_id": "campus-lzu-chengguan-west",
+          "kind": "transit",
+          "map_nodes": [
+            "campus-lzu-chengguan-west",
+            "poi-lanzhou-museum"
+          ],
+          "mode": "metro",
+          "node_id": "w2-66b4c876-n01",
+          "segment_id": "t04a",
+          "source": {
+            "is_mock": true,
+            "retrieved_at": "2026-12-14T13:07:16.379541+00:00",
+            "reviewed_on": "2026-12-01",
+            "source_ids": [
+              "demo-model",
+              "metro"
+            ],
+            "type": "simulated",
+            "updated_at": null
+          },
+          "start": "2026-12-05T13:30:00+08:00",
+          "to_id": "poi-lanzhou-museum",
+          "validity": {
+            "end": "2026-12-05T17:00:00+08:00",
+            "start": "2026-12-05T13:30:00+08:00"
+          }
+        },
+        {
+          "actual_cost_cents": 0,
+          "actual_cost_status": "confirmed_free",
+          "amount_cents": 0,
+          "basis": "per_person",
+          "cost_per_member": {
+            "m01": 0,
+            "m02": 0,
+            "m03": 0,
+            "m04": 0
+          },
+          "display_name": "兰州市博物馆",
+          "duration_minutes": 60,
+          "end": "2026-12-05T14:48:00+08:00",
+          "kind": "activity",
+          "node_id": "w2-66b4c876-n02",
+          "opening": {
+            "admission_cutoff": "16:30",
+            "closes": "17:00",
+            "opens": "09:00"
+          },
+          "opening_status": "simulated",
+          "place_id": "poi-lanzhou-museum",
+          "source": {
+            "is_mock": true,
+            "retrieved_at": "2026-12-14T13:07:16.379541+00:00",
+            "reviewed_on": "2026-12-01",
+            "source_ids": [
+              "demo-model",
+              "city-museum",
+              "river"
+            ],
+            "type": "simulated",
+            "updated_at": null
+          },
+          "start": "2026-12-05T13:48:00+08:00"
+        },
+        {
+          "actual_cost_cents": null,
+          "actual_cost_status": "unknown",
+          "actual_duration_minutes": null,
+          "amount_cents": 200,
+          "basis": "per_person",
+          "cost_per_member": {
+            "m01": 200,
+            "m02": 200,
+            "m03": 200,
+            "m04": 200
+          },
+          "dataset_version": "lzu-poi-1.0.0",
+          "display_name": "兰州市博物馆 → 甘肃省图书馆总馆东区",
+          "duration_minutes": 20,
+          "end": "2026-12-05T15:08:00+08:00",
+          "from_id": "poi-lanzhou-museum",
+          "kind": "transit",
+          "map_nodes": [
+            "poi-lanzhou-museum",
+            "poi-library-east"
+          ],
+          "mode": "bus",
+          "node_id": "w2-66b4c876-n03",
+          "segment_id": "t05a",
+          "source": {
+            "is_mock": true,
+            "retrieved_at": "2026-12-14T13:07:16.379541+00:00",
+            "reviewed_on": "2026-12-01",
+            "source_ids": [
+              "demo-model"
+            ],
+            "type": "simulated",
+            "updated_at": null
+          },
+          "start": "2026-12-05T14:48:00+08:00",
+          "to_id": "poi-library-east",
+          "validity": {
+            "end": "2026-12-05T17:00:00+08:00",
+            "start": "2026-12-05T13:30:00+08:00"
+          }
+        },
+        {
+          "actual_cost_cents": 0,
+          "actual_cost_status": "confirmed_free",
+          "amount_cents": 0,
+          "basis": "per_person",
+          "cost_per_member": {
+            "m01": 0,
+            "m02": 0,
+            "m03": 0,
+            "m04": 0
+          },
+          "display_name": "甘肃省图书馆总馆东区",
+          "duration_minutes": 45,
+          "end": "2026-12-05T15:53:00+08:00",
+          "kind": "activity",
+          "node_id": "w2-66b4c876-n04",
+          "opening": {
+            "admission_cutoff": null,
+            "closes": "17:00",
+            "opens": "09:00"
+          },
+          "opening_status": "regular_reference",
+          "place_id": "poi-library-east",
+          "source": {
+            "is_mock": true,
+            "retrieved_at": "2026-12-14T13:07:16.379541+00:00",
+            "reviewed_on": "2026-12-01",
+            "source_ids": [
+              "demo-model",
+              "library-east",
+              "library-service"
+            ],
+            "type": "simulated",
+            "updated_at": null
+          },
+          "start": "2026-12-05T15:08:00+08:00"
+        },
+        {
+          "actual_cost_cents": 0,
+          "actual_cost_status": "not_applicable",
+          "actual_duration_minutes": null,
+          "amount_cents": 0,
+          "basis": "per_person",
+          "cost_per_member": {
+            "m01": 0,
+            "m02": 0,
+            "m03": 0,
+            "m04": 0
+          },
+          "dataset_version": "lzu-poi-1.0.0",
+          "display_name": "甘肃省图书馆总馆东区 → 兰州大学城关校区西区正门",
+          "duration_minutes": 28,
+          "end": "2026-12-05T16:21:00+08:00",
+          "from_id": "poi-library-east",
+          "kind": "transit",
+          "map_nodes": [
+            "poi-library-east",
+            "campus-lzu-chengguan-west"
+          ],
+          "mode": "walk",
+          "node_id": "w2-66b4c876-n05",
+          "segment_id": "t06a",
+          "source": {
+            "is_mock": true,
+            "retrieved_at": "2026-12-14T13:07:16.379541+00:00",
+            "reviewed_on": "2026-12-01",
+            "source_ids": [
+              "demo-model"
+            ],
+            "type": "simulated",
+            "updated_at": null
+          },
+          "start": "2026-12-05T15:53:00+08:00",
+          "to_id": "campus-lzu-chengguan-west",
+          "validity": {
+            "end": "2026-12-05T17:00:00+08:00",
+            "start": "2026-12-05T13:30:00+08:00"
+          }
+        }
+      ],
+      "validity": {
+        "end": "2026-12-05T17:00:00+08:00",
+        "start": "2026-12-05T13:30:00+08:00"
+      }
+    },
+    "started_by": "m01",
+    "started_at": "2026-12-14T13:07:16.961787+00:00"
+  },
+  "lookup": {
+    "offline": {
+      "status": "ok",
+      "mode": "offline_simulated",
+      "reason": null,
+      "segment": {
+        "segment_id": "t04a",
+        "from_id": "campus-lzu-chengguan-west",
+        "to_id": "poi-lanzhou-museum",
+        "mode": "metro",
+        "dataset_version": "lzu-poi-1.0.0",
+        "duration_minutes": 18,
+        "amount_cents": 200,
+        "basis": "per_person",
+        "validity": {
+          "start": "2026-12-05T13:30:00+08:00",
+          "end": "2026-12-05T17:00:00+08:00"
+        },
+        "start": "2026-12-05T13:30:00+08:00",
+        "end": "2026-12-05T13:48:00+08:00",
+        "cost_per_member": {
+          "m01": 200,
+          "m02": 200,
+          "m03": 200,
+          "m04": 200
+        },
+        "map_nodes": [
+          "campus-lzu-chengguan-west",
+          "poi-lanzhou-museum"
+        ],
+        "source": {
+          "type": "simulated",
+          "is_mock": true,
+          "source_ids": [
+            "demo-model",
+            "metro"
+          ],
+          "updated_at": null,
+          "reviewed_on": "2026-12-01",
+          "retrieved_at": "2026-12-14T13:07:20.594252+00:00"
+        },
+        "actual_duration_minutes": null,
+        "actual_cost_cents": null,
+        "actual_cost_status": "unknown"
+      }
+    },
+    "timeout": {
+      "status": "ok",
+      "mode": "offline_fallback",
+      "reason": "timeout",
+      "segment": {
+        "segment_id": "t04a",
+        "from_id": "campus-lzu-chengguan-west",
+        "to_id": "poi-lanzhou-museum",
+        "mode": "metro",
+        "dataset_version": "lzu-poi-1.0.0",
+        "duration_minutes": 18,
+        "amount_cents": 200,
+        "basis": "per_person",
+        "validity": {
+          "start": "2026-12-05T13:30:00+08:00",
+          "end": "2026-12-05T17:00:00+08:00"
+        },
+        "start": "2026-12-05T13:30:00+08:00",
+        "end": "2026-12-05T13:48:00+08:00",
+        "cost_per_member": {
+          "m01": 200,
+          "m02": 200,
+          "m03": 200,
+          "m04": 200
+        },
+        "map_nodes": [
+          "campus-lzu-chengguan-west",
+          "poi-lanzhou-museum"
+        ],
+        "source": {
+          "type": "simulated",
+          "is_mock": true,
+          "source_ids": [
+            "demo-model",
+            "metro"
+          ],
+          "updated_at": null,
+          "reviewed_on": "2026-12-01",
+          "retrieved_at": "2026-12-14T13:07:16.189158+00:00"
+        },
+        "actual_duration_minutes": null,
+        "actual_cost_cents": null,
+        "actual_cost_status": "unknown"
+      }
+    },
+    "uncovered": {
+      "status": "unavailable",
+      "segment": null,
+      "mode": null,
+      "reason": "no_coverage",
+      "upstream_reason": "timeout"
+    }
+  },
+  "calendar_utc": [
+    "20261205T053000Z",
+    "20261205T082100Z"
+  ],
+  "notice_sha256": "0b83e9bbcd9292a26e632f6f8513e695074d24dd408e8194363f9106a3fab445"
+}

@@ -203,6 +203,14 @@ def _prepare_candidates(
             labels.append(f"{previous} → {origin['name']}")
             for node, label in zip(candidate["nodes"], labels, strict=True):
                 node.update(display_name=label, source=source)
+            # 使用枚举器的原始 ID，端上无需从中文展示名反推地点和有向路段。
+            stops = [origin["id"], *row["route"], origin["id"]]
+            for index, node in enumerate(candidate["nodes"]):
+                leg = index // 2
+                if node["kind"] == "transit":
+                    node.update(from_id=stops[leg], to_id=stops[leg + 1])
+                else:
+                    node["place_id"] = stops[leg + 1]
         if candidate["score"]:
             for member_score in candidate["score"]["members"].values():
                 for field in ("matched_tags", "unmatched_tags"):

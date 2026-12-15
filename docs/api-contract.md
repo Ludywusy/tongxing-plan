@@ -389,7 +389,11 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 - `issues[].field` 用 JSON Pointer 指向字段。如 `/fields/budget_cap` 定位预算字段，`/fields/available_windows/value/0/end` 定位第一段结束时间。每条问题需包含 `field`、`code` 和 `question`，可附 `options` 和 `evidence`。交通选项用规范交通码，界面映射成对应的中文标签。证据仅取本次输入片段，字段未出现时可为 `null`，仅随本人响应返回。
 - `status=ready` 要求五个必填字段都已校验，且追问为空。`status=needs_clarification` 表示存在待回答的问题。成员仍需主动核对并保存。正式保存的错误仍沿用第 5 节的点分路径。
 
-“公交地铁都行”需追问 `TRANSPORT_VAGUE`。整组总额、交通费未计入或预算口径未确认时，`BUDGET_SCOPE_UNCLEAR` 定位到 `/fields/budget_cap`。金额与口径经成员核对后再提交。
+**交通枚举。** “交通都可以”“公交地铁都行”保留 `TRANSPORT_VAGUE`，不可展开成所有方式。“只接受公交和地铁”可保留这两项。“自行车和步行都可以”一类带有“都行、都可以、均可”的肯定句，只有在状态为 `resolved`、原文证据明确分隔至少两种方式、列举的集合与规范化后的值完全一致时才免追问。只核对模型已有值，不凭片段补选。未识别码返回 `TRANSPORT_UNKNOWN`，歧义或冲突仍需追问。
+
+**地点禁忌。** 未提及为 `missing` 和 `TABOO_MISSING`。提到但无法映射为地点类型时，未知词仍在值中或模型给出 `ambiguous` 和空值，均返回 `TAG_UNKNOWN`，定位到 `/fields/taboo_tags`。证据必须来自本次原文。明确无禁忌才允许带原文依据的空数组。两种追问的字段相同，需单独检查原因码。
+
+**预算。** 完全没提预算时，金额与口径分别在 `/fields/budget_cap` 和 `/fields/budget_basis` 返回 `FIELD_MISSING`。已提到预算但整组计价、未计入交通费或口径未确认时，`BUDGET_SCOPE_UNCLEAR` 仍定位到 `/fields/budget_cap`。金额与口径经成员核对后再提交。
 
 [字段草稿 Schema](../schemas/preference-draft.schema.json) 定义模型中间结构 `1.0`、四态、规范值和 11 个原因码。[接口响应 Schema](../schemas/preference-draft-response.schema.json) 定义响应 `preference-draft-v1`，通过相对引用复用字段定义。草稿中的缺项带 `value: null`，响应中的缺项只返回 `state`。D 的标准答案保留 `exact`，与已明确的 `resolved` 对应。追问按标注的 `follow_ups` 核对。预算口径问题的界面路径指向金额控件，评测时按 `BUDGET_SCOPE_UNCLEAR` 映射为 `budget_basis`。
 
@@ -405,7 +409,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 | `TRANSPORT_UNKNOWN` | 有无法映射到码表的交通方式 |
 | `TABOO_MISSING` | 未提及禁忌 |
 | `TABOO_CONFLICT` | 禁忌与必去标签冲突 |
-| `TAG_UNKNOWN` | 有无法映射到标签表的词 |
+| `TAG_UNKNOWN` | 已提到地点偏好，但无法确定对应的标签 |
 
 以下两个样例可在演示房间日期 `2026-12-05`、时区 `Asia/Shanghai` 下使用 `mock` 模式复跑。请求号、房间号和成员号按实际调用生成。
 
@@ -433,7 +437,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
   "extraction": {
     "mode": "mock",
     "model_version": null,
-    "prompt_version": "preference-extract-v1"
+    "prompt_version": "preference-extract-v3"
   },
   "status": "ready",
   "fields": {
@@ -540,7 +544,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
   "extraction": {
     "mode": "mock",
     "model_version": null,
-    "prompt_version": "preference-extract-v1"
+    "prompt_version": "preference-extract-v3"
   },
   "status": "needs_clarification",
   "fields": {
@@ -669,13 +673,51 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 }
 ```
 
-## 3. 预留流程与变更接口
+## 2.12 第五周路线与发布快照
 
-开始行程和降雨变更是锁定之后的预留流程。开始行程成功时返回更新后的房间快照。第三周从发布到锁定的路径见第 2 节。
+所有请求沿用成员 Bearer 凭证。固定数据为 `lzu-poi-1.0.0`，房间业务时区为 `Asia/Shanghai`。用[允许公交的四人输入](../fixtures/week5-room-input.json)发布并选择市博到图书馆线。第四周仅地铁和步行的回归表单仍单独使用。
 
-| 方法与路径（省略基址） | 请求体 | 条件和结果 |
-| --- | --- | --- |
-| `POST /rooms/{room_id}/start` | `{"candidate_id":"c02","version":"v1"}` | 该版须已有 4/4 确认且锁定；进入 `executing`。 |
+`POST /rooms/{room_id}/routes/lookup` 查询单段参考报价，允许四位成员调用，不改变候选或已锁定的计划。
+
+```json
+{
+  "from_id": "campus-lzu-chengguan-west",
+  "to_id": "poi-lanzhou-museum",
+  "departure": "2026-12-05T13:30:00+08:00",
+  "mode": "metro",
+  "dataset_version": "lzu-poi-1.0.0"
+}
+```
+
+| 200 响应 | 客户端处理 |
+| --- | --- |
+| `status=ok`，`mode=online` | 显示返回的 `segment`。仍按 `source.is_mock` 标识测试数据 |
+| `mode=offline_simulated` | 默认数据源，仅展示模拟估计与有效范围 |
+| `mode=offline_fallback` | 上游超时、无路线、失效或字段不完整。显示 `reason` 和此次离线来源 |
+| `status=unavailable`，`segment=null` | 日期或版本不符、无覆盖。提示核对日期、方向、方式及有效时窗，保留未知值 |
+
+只有起点、终点、交通方式、数据版本一致且从出发到到达都在有效窗内的路段可以使用。超时后若没有覆盖，返回 `reason=no_coverage`、`upstream_reason=timeout`。示例见[实跑记录的 lookup](../reports/week5-service-evidence.json)。
+
+新发布的可行候选在 `candidates[].route` 保存规划器同一数据包的有向路段和活动明细。生成时核对时刻连续、返程终点、逐人费用和团队合计。候选、确认、开始和导出均引用已归档批次。新估价不覆盖本批次。若要改变计划，须在开始前退回收集并重新提议，或在执行中走后续变更流程。
+
+- `route.node_order`、`timeline[].node_id`、`place_id` 或 `segment_id` 对应地点顺序、计划节点及来源记录。用 `from_id`、`to_id` 识别方向。当前无已核实坐标及底图，按顺序显示路线示意，保留“非实测导航”标识，不推测坐标系。
+- `duration_minutes`、`amount_cents`、`basis` 给出用于计算的分钟、人民币分和分摊口径。组费按成员 ID 升序分摊余分。交通模拟值已经包括必要等候和换乘，不另加一遍。实际耗时或票价未知时对应 `actual_*` 保持空值。
+- `source.source_ids` 可查[来源索引](../data/sources.json)。`updated_at` 为来源更新时间，未知时为空。`reviewed_on` 为资料查阅日，`retrieved_at` 为本次读取时间。地图署名与许可需按实际供应商另核。
+- 可选在线报价由服务端配置 `TONGXING_ROUTE_URL` 和 `TONGXING_ROUTE_API_KEY`。仅向配置地址 POST 上述五个字段，超时 4 秒。统一报价结构见 [RouteQuote](../backend/routes.py)。没有配置时默认离线。独立测试进程可用 `TONGXING_ROUTE_MODE=timeout` 或 `no_route` 注入故障，客户端不能指定上游或故障模式。
+
+## 2.13 行程启动与导出
+
+`POST /rooms/{room_id}/start` 只接受当前 `candidate_id` 和 `version`。发起人须持有本人凭证。事务内核对本批候选、当前版本、四位独立成员的确认记录及阶段。成功返回完整房间快照，阶段为 `executing`。同一版本的重复或并发启动只记录一次，重新打开服务可读回同一 `started_by`、`started_at` 和路线。
+
+`active_plan` 含原计划引用、批次、数据版本、名称、起止、节点、费用、来源与固定路线。升级前的已发布批次若没有分段则 `route=null`，端上仍按原节点显示。开始后不得改选或重收集。普通成员启动返回 403，未集齐四人返回 409 `CONFIRMATIONS_PENDING`，旧计划返回 409 `STALE_PLAN_VERSION`。
+
+1. `POST /rooms/{room_id}/exports/preview` 携带 `candidate_id`、`version` 和 `kind`。日历用 `calendar`，复制通知用 `notification`。每个成员可读取本人的预览，包含 `preview_id`、标题、起止、时区、集合地点及路线摘要。开始前核当前锁定版，执行时核当前生效版。
+2. 取消即丢弃预览。单独确认对应动作后，向 `POST /rooms/{room_id}/exports/confirm` 重发上述三个字段，并带 `preview_id` 和布尔值 `confirmed: true`。接口重新鉴权、核对版本和用途，返回 `media_type` 和 `content`。只有确认成功且仍是本次操作才允许客户端写入。超时、取消、切换成员或收到 409 时终止写入，刷新后重新预览。
+3. 日历为 UTF-8 iCalendar，事件起止使用 UTC，客户端按原文写入 .ics。通知为注明北京时间的纯文本。服务只返回内容，不创建文件、不修改剪贴板、不代发消息。两种操作均不改房间。
+
+## 3. 第六周变更接口（预留）
+
+第五周已开放第 2.13 节中的开始行程与导出。下列变更接口仍是第六周的对接约定。
 
 变更由发起人在 `executing` 发起。预览基于当前正在执行的版本，先找降雨窗内有正时长重叠的户外活动节点，再用 B 的检测器检查替换后的整条行程。固定演示由服务端从样例取替代，客户端只提交雨情。可行时生成唯一活动预览并进入 `change_pending`，原行程继续有效；先确认或取消当前预览，才能做下一次预览。无影响、无替代或替代检测未通过时，返回影响信息，`can_apply: false`、`preview_id: null`，继续执行原版本。预览结果的 `replacement` 无可选替代时为 `null`；无检测结果时 `rule_result` 为 `null`。
 
@@ -876,6 +918,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 | 409 | `STALE_CANDIDATE_BATCH` | 批次已过期。`details` 带 `requested_candidate_batch_id` 和 `current_candidate_batch_id`，当前无批次时后者为 `null`。刷新后查看新批次。 |
 | 409 | `STALE_COLLECTION_ROUND` | 抽取期间已返回收集并进入新轮次。`details` 带 `request_id`、`requested_collection_round` 和 `current_collection_round`。刷新房间后可用保留的原文重新抽取。 |
 | 409 | `STALE_PLAN_VERSION` / `PREVIEW_INACTIVE` | 刷新当前版本，重新阅读并确认；变更需重新预览。 |
+| 409 | `EXPORT_PREVIEW_MISMATCH` / `EXPORT_INCOMPLETE` | 当前成员、操作或内容不符时重新预览。缺少集合地点时先核对行程。 |
 | 409 | `IDEMPOTENCY_CONFLICT` | 原幂等键与不同请求冲突；确认建立新操作后使用新键。 |
 | 422 | `INVALID_INPUT` | 使用 `details.fields` 中的 `field` 和 `message` 定位表单错误，修正后可重试。例如 `{"fields":[{"field":"allowed_transport","message":"请至少选择一种可接受的交通方式。"}]}`。 |
 | 503 | `STORAGE_BUSY` | 参考 `Retry-After` 稍后重试，保留当前表单及建房或加入的原请求键。 |

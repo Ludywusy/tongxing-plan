@@ -1,0 +1,17 @@
+{
+  "android_emulators": 1,
+  "physical_devices": 0,
+  "http_requests": 48,
+  "sdk": "35",
+  "timezone": "America/Los_Angeles",
+  "reload_verified": 4,
+  "active_version": "v2",
+  "notice_sha256": "0b83e9bbcd9292a26e632f6f8513e695074d24dd408e8194363f9106a3fab445",
+  "rejected": [
+    "STALE_PLAN_VERSION",
+    "CONFIRMATIONS_PENDING",
+    "FORBIDDEN"
+  ],
+  "service_commit": "3e4bef4",
+  "scope": "测试模拟器内运行 HttpURLConnection。未使用 Flutter APK，不计入四台真机签收。"
+}

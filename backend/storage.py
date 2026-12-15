@@ -15,6 +15,7 @@ from uuid import uuid4
 from algorithm.conflict_detector import REQUIRED_MEMBER_IDS
 from algorithm.planner_service import PlanningUnavailable, generate_candidates
 from backend.models import PreferencesRequest
+from backend.routes import freeze_route
 from backend.rules_adapter import load_candidate_pool, project_members
 
 _CAPACITY = len(REQUIRED_MEMBER_IDS)
@@ -89,6 +90,16 @@ _SCHEMA = (
         confirmed_at TEXT NOT NULL,
         PRIMARY KEY (room_id, plan_number, member_id),
         FOREIGN KEY (room_id, plan_number) REFERENCES plans (room_id, plan_number)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS trip_starts (
+        room_id TEXT PRIMARY KEY NOT NULL,
+        plan_number INTEGER NOT NULL,
+        started_by TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        FOREIGN KEY (room_id, plan_number) REFERENCES plans (room_id, plan_number),
+        FOREIGN KEY (room_id, started_by) REFERENCES members (room_id, member_id)
     )
     """,
 )
@@ -352,6 +363,11 @@ class RoomStore:
             room, member_id = self._authorize(connection, room_id, token)
             return self._snapshot(connection, room, member_id)
 
+    def route_context(self, room_id: str, token: str) -> str:
+        with self._transaction() as connection:
+            room, _ = self._authorize(connection, room_id, token)
+            return room["trip_date"]
+
     @staticmethod
     def _roster(connection: sqlite3.Connection, room_id: str) -> list[dict]:
         rows = connection.execute(
@@ -435,9 +451,38 @@ class RoomStore:
                 "mode": "member_confirmation", "confirmed_member_ids": confirmed, "required_count": _CAPACITY,
             }
             # 读同一个事务内的确认记录，最后一个确认与锁定结果同时可见。
-            if len(confirmed) == _CAPACITY:
+            if set(confirmed) == set(REQUIRED_MEMBER_IDS):
                 locked = plan
         return {"selected_plan": plan, "locked_plan": locked, "confirmation_progress": progress}
+
+    @staticmethod
+    def _materialize(batch: sqlite3.Row, plan: dict, candidates: list[dict]) -> dict:
+        # 只从不可变的发布批次读取。旧库没有分段时仍保留原节点，不以最新报价补写。
+        candidate = next((c for c in candidates if c["candidate_id"] == plan["candidate_id"]), None)
+        if not candidate or candidate["rule_result"]["status"] != "feasible":
+            raise StorageError(409, "CANDIDATE_NOT_FEASIBLE", "所选计划不再可用，请刷新房间。")
+        return {
+            **plan, "candidate_batch_id": batch["batch_id"], "dataset_version": batch["dataset_version"],
+            **{k: candidate[k] for k in ("display_name", "window", "cost_per_member", "team_cost",
+                                         "nodes", "source")},
+            "route": candidate.get("route"),
+        }
+
+    @staticmethod
+    def _require_pre_start(room: sqlite3.Row) -> None:
+        if room["phase"] not in ("collecting", "candidates", "confirming"):
+            raise StorageError(409, "INVALID_PHASE", "行程已开始，请刷新执行页。", {"phase": room["phase"]})
+
+    def _locked(self, connection: sqlite3.Connection, room: sqlite3.Row, requested: dict) -> dict:
+        batch = self._batch(connection, room)
+        current = self._plan(connection, batch)
+        if requested != current:
+            raise self._stale_plan(requested, current)
+        state = self._plan_state(connection, room["room_id"], current)
+        if state["locked_plan"] is None:
+            raise StorageError(409, "CONFIRMATIONS_PENDING", "请等待四位成员确认同一版计划。",
+                               state["confirmation_progress"])
+        return self._materialize(batch, current, json.loads(batch["candidates"]))
 
     def _snapshot(self, connection: sqlite3.Connection, room: sqlite3.Row, member_id: str) -> dict:
         batch = self._batch(connection, room)
@@ -476,8 +521,21 @@ class RoomStore:
                 "my_candidate_id": votes.get(member_id),
                 "recommended_candidate_id": recommendation,
             }
+        active = None
+        if room["phase"] == "executing":
+            start = connection.execute(
+                "SELECT plan_number, started_by, started_at FROM trip_starts WHERE room_id = ?",
+                (room["room_id"],),
+            ).fetchone()
+            if not start or not plan or plan["version"] != f"v{start['plan_number']}":
+                raise StorageError(409, "INVALID_PHASE", "执行记录与当前计划不一致，请核查房间。")
+            active = {
+                **self._materialize(batch, plan, candidates),
+                "started_by": start["started_by"], "started_at": start["started_at"],
+            }
         return {
             **dict(room),
+            "active_plan": active,
             "capacity": _CAPACITY,
             "organizer_member_id": _ORGANIZER,
             "viewer_member_id": member_id,
@@ -527,6 +585,9 @@ class RoomStore:
             }
             input_hash = _digest(_canonical_json(planning_input))
             candidates, summary = generate_candidates(pool, trip_date, time_zone, members)
+            for candidate in candidates:
+                if candidate["rule_result"]["status"] == "feasible":
+                    candidate["route"] = freeze_route(candidate, pool)
         except PlanningUnavailable as exc:
             raise StorageError(503, "PLANNING_UNAVAILABLE", "候选规划暂不可用，请稍后重试。") from exc
 
@@ -590,6 +651,7 @@ class RoomStore:
         with self._transaction(write=True) as connection:
             room, member_id = self._authorize(connection, room_id, token)
             self._require_organizer(member_id)
+            self._require_pre_start(room)
             batch = self._require_batch(self._batch(connection, room), batch_id)
             current = self._plan(connection, batch)
             if current is not None and current["candidate_id"] == candidate_id:
@@ -620,6 +682,11 @@ class RoomStore:
             current = self._plan(connection, self._batch(connection, room))
             if current is None or requested != current:
                 raise self._stale_plan(requested, current)
+            if room["phase"] != "confirming":
+                state = self._plan_state(connection, room_id, current)
+                if member_id in state["confirmation_progress"]["confirmed_member_ids"]:
+                    return {"room_id": room_id, "phase": room["phase"], "accepted_new": False, **state}
+                raise StorageError(409, "INVALID_PHASE", "当前阶段不能新增确认。", {"phase": room["phase"]})
             saved = connection.execute(
                 """
                 INSERT INTO confirmations (room_id, plan_number, member_id, confirmed_at) VALUES (?, ?, ?, ?)
@@ -632,10 +699,43 @@ class RoomStore:
                 **self._plan_state(connection, room_id, current),
             }
 
+    def export_source(self, room_id: str, token: str, requested: dict) -> tuple[str, str, dict]:
+        # 两次读取都使用同一个只读事务内的身份、版本和内容，不在房间中保存授权。
+        with self._transaction() as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            if room["phase"] == "executing":
+                plan = self._snapshot(connection, room, member_id)["active_plan"]
+                current = {key: plan[key] for key in ("candidate_id", "version")}
+                if requested != current:
+                    raise self._stale_plan(requested, current)
+            else:
+                plan = self._locked(connection, room, requested)
+            return member_id, room["timezone"], plan
+
+    def start_trip(self, room_id: str, token: str, requested: dict) -> dict:
+        with self._transaction(write=True) as connection:
+            room, member_id = self._authorize(connection, room_id, token)
+            self._require_organizer(member_id)
+            if room["phase"] == "executing":
+                state = self._snapshot(connection, room, member_id)
+                current = {key: state["active_plan"][key] for key in ("candidate_id", "version")}
+                if requested != current:
+                    raise self._stale_plan(requested, current)
+                return state
+            plan = self._locked(connection, room, requested)
+            if room["phase"] != "confirming":
+                raise StorageError(409, "INVALID_PHASE", "当前阶段不能开始行程。", {"phase": room["phase"]})
+            connection.execute(
+                "INSERT INTO trip_starts (room_id, plan_number, started_by, started_at) VALUES (?, ?, ?, ?)",
+                (room_id, int(plan["version"][1:]), member_id, datetime.now(timezone.utc).isoformat()),
+            )
+            return self._transition(connection, room_id, token, "executing")
+
     def reopen(self, room_id: str, token: str, batch_id: str) -> dict:
         with self._transaction(write=True) as connection:
             room, member_id = self._authorize(connection, room_id, token)
             self._require_organizer(member_id)
+            self._require_pre_start(room)
             batch = self._batch(connection, room)
             if room["phase"] == "collecting":
                 prior = connection.execute(

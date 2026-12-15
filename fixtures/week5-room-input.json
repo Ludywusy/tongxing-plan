@@ -1,0 +1,148 @@
+{
+  "fixture_version": "final-rehearsal-delay-v1",
+  "trip_date": "2026-12-05",
+  "timezone": "Asia/Shanghai",
+  "members": [
+    {
+      "member_id": "m01",
+      "display_name": "甲",
+      "available_windows": [
+        {
+          "start": "2026-12-05T13:30:00+08:00",
+          "end": "2026-12-05T17:00:00+08:00"
+        }
+      ],
+      "budget_cap": 8000,
+      "budget_basis": {
+        "includes_transport": true,
+        "scope": "per_person",
+        "share_rule": null
+      },
+      "allowed_transport": [
+        "metro",
+        "bus",
+        "walk"
+      ],
+      "taboo_tags": [],
+      "must_visit_tags": [],
+      "interest_tags": [
+        "museum"
+      ],
+      "interest_weight": {},
+      "walk_tolerance": 0,
+      "declared_level": {
+        "must_return_by": "must",
+        "budget_cap": "must",
+        "transport": "must",
+        "must_visit": "none",
+        "walk": "prefer"
+      }
+    },
+    {
+      "member_id": "m02",
+      "display_name": "乙",
+      "available_windows": [
+        {
+          "start": "2026-12-05T13:30:00+08:00",
+          "end": "2026-12-05T17:00:00+08:00"
+        }
+      ],
+      "budget_cap": 9000,
+      "budget_basis": {
+        "includes_transport": true,
+        "scope": "per_person",
+        "share_rule": null
+      },
+      "allowed_transport": [
+        "metro",
+        "bus",
+        "walk"
+      ],
+      "taboo_tags": [],
+      "must_visit_tags": [],
+      "interest_tags": [
+        "indoor"
+      ],
+      "interest_weight": {},
+      "walk_tolerance": 0,
+      "declared_level": {
+        "must_return_by": "must",
+        "budget_cap": "must",
+        "transport": "must",
+        "must_visit": "none",
+        "walk": "prefer"
+      }
+    },
+    {
+      "member_id": "m03",
+      "display_name": "丙",
+      "available_windows": [
+        {
+          "start": "2026-12-05T13:30:00+08:00",
+          "end": "2026-12-05T17:00:00+08:00"
+        }
+      ],
+      "budget_cap": 10000,
+      "budget_basis": {
+        "includes_transport": true,
+        "scope": "per_person",
+        "share_rule": null
+      },
+      "allowed_transport": [
+        "metro",
+        "bus",
+        "walk"
+      ],
+      "taboo_tags": [],
+      "must_visit_tags": [],
+      "interest_tags": [
+        "library"
+      ],
+      "interest_weight": {},
+      "walk_tolerance": 0,
+      "declared_level": {
+        "must_return_by": "must",
+        "budget_cap": "must",
+        "transport": "must",
+        "must_visit": "none",
+        "walk": "prefer"
+      }
+    },
+    {
+      "member_id": "m04",
+      "display_name": "丁",
+      "available_windows": [
+        {
+          "start": "2026-12-05T13:30:00+08:00",
+          "end": "2026-12-05T17:00:00+08:00"
+        }
+      ],
+      "budget_cap": 12000,
+      "budget_basis": {
+        "includes_transport": true,
+        "scope": "per_person",
+        "share_rule": null
+      },
+      "allowed_transport": [
+        "metro",
+        "bus",
+        "walk"
+      ],
+      "taboo_tags": [],
+      "must_visit_tags": [],
+      "interest_tags": [
+        "outdoor"
+      ],
+      "interest_weight": {},
+      "walk_tolerance": 0,
+      "declared_level": {
+        "must_return_by": "must",
+        "budget_cap": "must",
+        "transport": "must",
+        "must_visit": "none",
+        "walk": "prefer"
+      }
+    }
+  ],
+  "note": "独立的延误排练，沿用 2026-12-05 固定模拟窗。按表单原值发布并锁定兰州市博物馆 → 甘肃省图书馆总馆东区。校验从市博到图书馆的 t05a，按 10、39、40 分钟分别注入模拟延误。"
+}
