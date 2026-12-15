@@ -29,4 +29,24 @@ python -m scripts.capture_extraction --run --split development
 - 收到 HTTP 401、402、403、404、407 或 429 时，先保存这次失败再停止后续请求。命令输出中 `planned` 为计划数，`attempted` 为已尝试数。提前停止时命令以非零状态退出，保留两阶段的部分评分用于排错。评分文件的 `not_run` 按整个指定集合计算。排障后独立复跑完整批次。
 - 采集不读房间令牌，不记录输入正文、原始回复、问题话术或凭证。合成测试验证工具行为，只有实际调用的独立批次可以报告真实模型指标。
 
-[开发集两轮结果](../reports/week5-extraction-evaluation.md)已按同一套计分规则复算。V2 对应 `preference-extract-v2` 和规则指纹 `f0231dfdfe2baa90`。后续只比较独立完整批次，并说明提示词、规则或模型版本是否变化。
+## A 侧对 [D 的复核意见](https://github.com/Ludywusy/tongxing-plan/pull/12) 的处理
+
+**采集口径保持不变。** 从 V3 批次开始，两个阶段的元数据显式记录 `projection_version=extraction-projection-v1`。V1、V2 的投影使用相同的逻辑，历史文件不补写。按[开发集复测报告](../reports/week5-extraction-evaluation.md)分别核对模型识别和服务提交限制。预算拦截仍计入原分母。
+
+| 场景 | 模型原始投影 | 服务校验后 |
+| --- | --- | --- |
+| 明确输出规范码 `bicycle` | `["bicycle"]` | `["bicycle"]` |
+| 明确输出已登记的 `bike` | `["<unknown>"]` | 按码表精确归一为 `["bicycle"]` |
+| 明确输出未登记的交通词 | 只保留占位符 | 不采纳，按 `TRANSPORT_UNKNOWN` 追问 |
+| 交通状态为 `ambiguous` 且值为 `null` | 无明确值 | 保留追问，不从文字猜测交通码 |
+
+原始阶段检查模型能否直接输出规范码，因此不在投影时替模型修正别名。已保存的占位符不能逆推出某个原词。若将来更改投影规则，需要单独标记版本并在开发集上重新评测。
+
+**服务规则待 B 复核。** [接口契约第 2.11 节](api-contract.md#211-自然语言抽取个人偏好草稿)区分明确枚举与泛泛同意。禁忌字段未提及返回 `TABOO_MISSING`，已提及但无法映射返回 `TAG_UNKNOWN`，包括 `ambiguous` 且值为空。二者的字段级追问相同，原因码通过独立回归检验。用下列命令可以离线复验，无需配置 API Key。
+
+```powershell
+python -m unittest discover -s tests -p "test_*extraction*.py"
+python -m scripts.capture_extraction
+```
+
+**冻结前核对。** 在同一提交上核对服务版本、模型请求名和可取得的构建号、完整提示摘要、规则指纹、投影版本、码表、数据及评分脚本。保留集由 D 在各方回签并冻结后独立运行。核对两个阶段的运行编号相同，且均满足 `attempted=10`、`not_run=0`。只报告实测结果，未约定阈值前不作达标判断。

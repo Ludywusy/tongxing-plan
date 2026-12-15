@@ -201,6 +201,73 @@ class ExtractionTests(unittest.TestCase):
         })
         self.assertNotIn("凭空捏造", str(result))
 
+    def test_explicit_lists_agree_with_evidence_and_stay_read_only(self):
+        before = self.snapshot()
+        for phrase, value, expected in [
+            ("只接受公交和地铁", ["bus", "metro"], ["bus", "metro"]),
+            ("自行车和步行都可以", ["bicycle", "walk"], ["bicycle", "walk"]),
+            ("我只接受公交、步行和地铁，这三种均可。", ["metro", "walk", "bus"], ["metro", "walk", "bus"]),
+            ("bike 或者步行都可以", ["bike", "walk"], ["bicycle", "walk"]),
+            ("公交和地铁都行", ["metro", "bus"], ["metro", "bus"]),
+        ]:
+            draft = deepcopy(CASES[0]["draft"])
+            draft["fields"]["allowed_transport"].update(value=value, raw_text=phrase)
+            with self.subTest(phrase=phrase), patch.object(self.provider, "extract", return_value=draft):
+                result = self.extract(phrase + "。没有禁忌。")
+                self.assertEqual(result["status"], "ready")
+                self.assertEqual(result["draft"]["allowed_transport"], expected)
+                self.assertEqual(result["issues"], [])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_vague_or_inconsistent_lists_never_expand_transport(self):
+        modes = ["bus", "metro"]
+        for phrase, state, value, code in [
+            ("公交地铁都行", "resolved", modes, "TRANSPORT_VAGUE"),
+            ("交通都可以", "resolved", modes, "TRANSPORT_VAGUE"),
+            ("随便坐什么都可以", "resolved", modes, "TRANSPORT_VAGUE"),
+            ("公交和地铁都可以", "ambiguous", modes, "TRANSPORT_VAGUE"),
+            ("公交和地铁都可以", "conflict", modes, "TRANSPORT_VAGUE"),
+            ("公交和地铁都可以", "resolved", modes + ["taxi"], "TRANSPORT_VAGUE"),
+            ("公交和地铁都可以", "resolved", ["metro"], "TRANSPORT_VAGUE"),
+            ("公交和地铁，这三种都可以", "resolved", modes, "TRANSPORT_VAGUE"),
+            ("公交和地铁都可以，但我不能坐地铁", "resolved", modes, "TRANSPORT_VAGUE"),
+            ("除了公交和地铁都可以", "resolved", modes, "TRANSPORT_VAGUE"),
+            ("公交和飞毯都可以", "resolved", ["bus", "flying"], "TRANSPORT_UNKNOWN"),
+        ]:
+            draft = deepcopy(CASES[0]["draft"])
+            draft["fields"]["allowed_transport"].update(state=state, value=value, raw_text=phrase)
+            with self.subTest(phrase=phrase, state=state, value=value), \
+                    patch.object(self.provider, "extract", return_value=draft):
+                result = self.extract(phrase + "。没有禁忌。")
+                self.assertNotIn("allowed_transport", result["draft"])
+                self.assertEqual([(i["field"], i["code"]) for i in result["issues"]],
+                                 [("/fields/allowed_transport", code)])
+
+    def test_taboo_unknown_missing_and_explicit_none_use_different_paths(self):
+        for phrase, state, value, expected in [
+            (None, "missing", None, "TABOO_MISSING"),
+            ("不去云端乐场", "ambiguous", None, "TAG_UNKNOWN"),
+            ("不去云端乐场", "ambiguous", ["unmapped"], "TAG_UNKNOWN"),
+            ("不去云端乐场", "resolved", ["unmapped"], "TAG_UNKNOWN"),
+            ("没有禁忌", "resolved", [], None),
+            ("不去画廊", "resolved", ["gallery"], None),
+        ]:
+            draft = deepcopy(CASES[0]["draft"])
+            draft["fields"]["taboo_tags"].update(state=state, value=value, raw_text=phrase)
+            # 即使模型的追问不一致，服务也依据字段重算，不能信任问题话术。
+            draft["issues"] = [{"field": "/fields/taboo_tags", "code": "TABOO_MISSING",
+                                "question": "untrusted-question"}]
+            with self.subTest(state=state, value=value), patch.object(self.provider, "extract", return_value=draft):
+                result = self.extract("这次可坐地铁或公交。" + (phrase or ""))
+                self.assertNotIn("untrusted-question", str(result))
+                if expected:
+                    self.assertNotIn("taboo_tags", result["draft"])
+                    self.assertEqual([(i["field"], i["code"], i["evidence"]) for i in result["issues"]],
+                                     [("/fields/taboo_tags", expected, phrase)])
+                else:
+                    self.assertEqual(result["draft"]["taboo_tags"], value)
+                    self.assertEqual(result["issues"], [])
+
     def test_model_request_and_aliases(self):
         self.provider.mode = "model"
         self.provider.model = "unit-test-model"
@@ -219,6 +286,11 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(result["draft"]["allowed_transport"], ["bicycle"])
         self.assertEqual(result["extraction"]["model_version"], "unit-test-model")
         payload = post.await_args.kwargs["json"]
+        prompt = payload["messages"][0]["content"]
+        self.assertEqual(result["extraction"]["prompt_version"], "preference-extract-v3")
+        self.assertIn('"bike": "bicycle"', prompt)
+        self.assertIn("TAG_UNKNOWN", prompt)
+        self.assertIn("TABOO_MISSING", prompt)
         self.assertEqual(json.loads(payload["messages"][1]["content"]), {
             "text": text, "trip_date": "2026-12-05", "timezone": "Asia/Shanghai",
         })

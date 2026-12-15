@@ -7,6 +7,7 @@ _TABLE = json.loads((Path(__file__).resolve().parents[1] /
                      "schemas/transport-codes.json").read_text(encoding="utf-8"))
 CANONICAL = tuple(_TABLE["canonical"])
 ALIASES = _TABLE["aliases"]
+LABELS_ZH = _TABLE["labels_zh"]
 
 
 def normalize_transport(value: str) -> str:

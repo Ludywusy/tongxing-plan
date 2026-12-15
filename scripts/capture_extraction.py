@@ -15,6 +15,7 @@ from core.transport_codes import CANONICAL
 from scripts.evaluate_week4_extraction import FIELDS, ROOT, SPLITS, evaluate, load_cases
 
 STAGES = ("model_raw", "service_validated")
+PROJECTION_VERSION = "extraction-projection-v1"
 FIELD_NAMES = frozenset(DRAFT.schema["properties"]["fields"]["properties"])
 # 凭证、余额、访问权限、接口地址或限流问题通常会影响整个批次。
 STOP_HTTP = {401, 402, 403, 404, 407, 429}
@@ -30,7 +31,7 @@ def rule_version():
 
 
 def projected_value(name, field):
-    """只保留结构化值。未识别的自由文本不能随评测记录流出。"""
+    """两阶段共用规范码白名单。别名只在服务校验时转换，不能改写原始阶段。"""
     if field["state"] != "resolved":
         return None
     value = field["value"]
@@ -121,6 +122,7 @@ async def capture(provider, catalogue, split, limit=None):
     metadata = {
         "run_id": run_id, "dataset_version": fixture["version"], "split": split, "run_kind": "real",
         "model_version": provider.model, "prompt_version": PROMPT_VERSION, "rule_version": rule_version(),
+        "projection_version": PROJECTION_VERSION,
         "prompt_sha256": hashlib.sha256(PROMPT.encode()).hexdigest(),
         "command": f"python -m scripts.capture_extraction --run --split {split}"
                    + (f" --limit {limit}" if limit else ""),
@@ -166,6 +168,8 @@ def main():
         result = {"model_called": False, "mode_is_model": provider.mode == "model",
                   "has_model": bool(provider.model), "has_url": bool(provider.url),
                   "has_key": bool(provider.api_key), "prompt_version": PROMPT_VERSION,
+                  "prompt_sha256": hashlib.sha256(PROMPT.encode()).hexdigest(),
+                  "projection_version": PROJECTION_VERSION,
                   "rule_version": rule_version(), "dataset_version": catalogue[0]["version"]}
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if args.run and result["attempted"] < result["planned"]:

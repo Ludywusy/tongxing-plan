@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 import httpx
 
 from backend.extraction_provider import ExtractionFailure, ExtractionProvider, SAMPLES
-from scripts.capture_extraction import STAGES, capture, measure
+from scripts.capture_extraction import PROJECTION_VERSION, STAGES, capture, measure
 from scripts.evaluate_week4_extraction import load_cases
 
 
@@ -46,6 +46,23 @@ class CaptureTests(IsolatedAsyncioTestCase):
             for observation in await self.pair(key):
                 self.assertIn(field, observation["follow_ups"])
                 self.assertNotIn("budget_cap", observation["follow_ups"])
+
+    async def test_alias_is_normalized_only_by_service(self):
+        for state, value, raw, checked in [
+            ("resolved", ["bike"], ["<unknown>"], ["bicycle"]),
+            ("resolved", ["bicycle"], ["bicycle"], ["bicycle"]),
+            ("resolved", ["Bike"], ["<unknown>"], None),
+            ("ambiguous", None, None, None),
+        ]:
+            with self.subTest(state=state, value=value):
+                draft = deepcopy(self.samples["C01"]["draft"])
+                draft["fields"]["allowed_transport"].update(state=state, value=value, raw_text="bike")
+                self.upstream.extract.return_value = draft
+                pair = await measure(self.upstream, {"id": "alias", "text": "只接受 bike。没有禁忌。"},
+                                     self.context)
+                self.assertEqual([r["fields"]["allowed_transport"] for r in pair], [raw, checked])
+                self.assertEqual(pair[1]["follow_ups"], ["allowed_transport"] if checked is None else [])
+                self.assertNotIn("bike", json.dumps(pair).lower())
 
     async def test_unrecognized_tags_redacted(self):
         draft = deepcopy(self.samples["C01"]["draft"])
@@ -169,6 +186,8 @@ class CaptureTests(IsolatedAsyncioTestCase):
                 batch = json.loads(data)
                 self.assertEqual(batch["stage"], stage)
                 self.assertEqual(batch["rule_version"], "test-rules")
+                self.assertEqual(batch["projection_version"], PROJECTION_VERSION)
+                self.assertEqual(PROJECTION_VERSION, "extraction-projection-v1")
                 self.assertEqual([catalogue[1][row["case_id"]]["split"] for row in batch["observations"]],
                                  ["development", "development"])
                 score = json.loads((folder / (stage + "-score.json")).read_text(encoding="utf-8"))
