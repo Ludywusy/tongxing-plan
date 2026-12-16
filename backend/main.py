@@ -17,6 +17,7 @@ from backend.exports import confirmed_payload, export_preview
 from backend.extraction import extract_preferences
 from backend.extraction_provider import ExtractionProvider
 from backend.models import (
+    AppliedChange, CancelledChange, ChangeDecision, ChangeRequest, PreviewResult,
     BatchRequest, ConfirmationRequest, ConfirmationResult, CreateRoomRequest, CreatedRoom, ErrorResponse,
     ExportConfirmation, ExportRequest, ExtractionRequest, JoinRoomRequest, Membership, PreferencesRequest,
     PublishCandidatesRequest,
@@ -128,6 +129,8 @@ def public_snapshot(state: dict) -> dict:
         "locked_plan": state["locked_plan"],
         "active_plan": state["active_plan"],
         "confirmation_progress": state["confirmation_progress"],
+        "pending_change": state["pending_change"],
+        "change_history": state["change_history"],
     }
 
 
@@ -218,6 +221,23 @@ def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvid
     @application.post(f"{API_PREFIX}/rooms/{{room_id}}/start", response_model=RoomSnapshot)
     def start(room_id: str, payload: ConfirmationRequest, token: MemberToken, store: Store) -> dict:
         return public_snapshot(store.start_trip(room_id, token, payload.model_dump()))
+
+    change_errors = {code: {"model": ErrorResponse} for code in (401, 403, 409, 503)}
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/changes/preview",
+                      response_model=PreviewResult, responses=change_errors)
+    def preview_change(room_id: str, payload: ChangeRequest, token: MemberToken, store: Store) -> dict:
+        return store.preview_plan_change(room_id, token, payload.base_version, payload.event.model_dump())
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/changes/cancel",
+                      response_model=CancelledChange, responses=change_errors)
+    def cancel_change(room_id: str, payload: ChangeDecision, token: MemberToken, store: Store) -> dict:
+        return store.decide_change(room_id, token, payload.preview_id, payload.base_version, apply=False)
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/changes/apply",
+                      response_model=AppliedChange, responses=change_errors)
+    def apply_change(room_id: str, payload: ChangeDecision, token: MemberToken, store: Store) -> dict:
+        return store.decide_change(room_id, token, payload.preview_id, payload.base_version, apply=True)
 
     @application.post(f"{API_PREFIX}/rooms/{{room_id}}/exports/preview")
     def preview(room_id: str, payload: ExportRequest, token: MemberToken, store: Store) -> dict:

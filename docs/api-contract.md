@@ -26,6 +26,11 @@
 | 确认同一版本 | `POST /rooms/{room_id}/confirmations` | 房间成员本人 | 已实现 |
 | 返回收集 | `POST /rooms/{room_id}/reopen` | 发起人 | 已实现 |
 | 自然语言抽取偏好草稿 | `POST /rooms/{room_id}/preferences/me/extract` | 收集阶段的房间成员本人 | 已实现，待跨端联调 |
+| 查询分段路线 | `POST /rooms/{room_id}/routes/lookup` | 房间成员 | 已实现 |
+| 开始行程 | `POST /rooms/{room_id}/start` | 发起人 | 已实现 |
+| 预览或确认导出 | `POST /rooms/{room_id}/exports/preview`、`/exports/confirm` | 房间成员本人 | 已实现，设备写入待真机核对 |
+| 预览行程变更 | `POST /rooms/{room_id}/changes/preview` | 发起人 | 已实现，模拟事件 |
+| 取消或批准变更 | `POST /rooms/{room_id}/changes/cancel`、`/changes/apply` | 发起人 | 已实现，四机待联调 |
 
 ### 2.1 建房
 

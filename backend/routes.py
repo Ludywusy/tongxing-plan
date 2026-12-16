@@ -138,6 +138,24 @@ class RouteProvider:
                 "reason": fallback, "segment": segment}
 
 
+def activity_details(place: dict, reviewed_on: str, retrieved: str) -> dict:
+    """发布与变更使用同一费用口径。模拟预留与真实票价分别保留。"""
+    demo, admission = place["demonstration"], place["admission"]
+    free = admission["status"] == "confirmed_free"
+    amount = admission["amount_cents"] if free else demo["reserve_cents"]
+    if type(amount) is not int or amount < 0:
+        raise PlanningUnavailable("缺少活动费用或模拟预留")
+    return {
+        "place_id": place["id"], "duration_minutes": demo["duration_minutes"], "amount_cents": amount,
+        "basis": "per_person", "cost_per_member": split_cost(amount, "per_person", REQUIRED_MEMBER_IDS),
+        "actual_cost_status": admission["status"], "actual_cost_cents": admission["amount_cents"],
+        "opening": demo["opening"], "opening_status": demo["opening_status"],
+        "source": {"type": "simulated", "is_mock": True,
+                   "source_ids": [demo["source_id"], *place["source_ids"]],
+                   "updated_at": None, "reviewed_on": reviewed_on, "retrieved_at": retrieved},
+    }
+
+
 def freeze_route(candidate: dict, pool: CandidatePool) -> dict:
     """从规划时使用的同一离线包固定节点明细；不以新报价修改既有计划。"""
     poi = pool.package["poi"]
@@ -164,20 +182,10 @@ def freeze_route(candidate: dict, pool: CandidatePool) -> dict:
             entry.update(segment)
         else:
             place = places[node["place_id"]]
-            demo, admission = place["demonstration"], place["admission"]
-            free = admission["status"] == "confirmed_free"
-            amount = admission["amount_cents"] if free else demo["reserve_cents"]
-            if place["id"] != order[-1] or end - start != timedelta(minutes=demo["duration_minutes"]):
+            details = activity_details(place, poi["reviewed_on"], retrieved)
+            if place["id"] != order[-1] or end - start != timedelta(minutes=details["duration_minutes"]):
                 raise PlanningUnavailable("活动节点与规划结果不符")
-            entry.update(
-                place_id=place["id"], duration_minutes=demo["duration_minutes"], amount_cents=amount,
-                basis="per_person", cost_per_member=split_cost(amount, "per_person", REQUIRED_MEMBER_IDS),
-                actual_cost_status=admission["status"], actual_cost_cents=admission["amount_cents"],
-                opening=demo["opening"], opening_status=demo["opening_status"],
-                source={"type": "simulated", "is_mock": True,
-                        "source_ids": [demo["source_id"], *place["source_ids"]],
-                        "updated_at": None, "reviewed_on": poi["reviewed_on"], "retrieved_at": retrieved},
-            )
+            entry.update(details)
         for member, amount in entry["cost_per_member"].items():
             sums[member] += amount
         timeline.append(entry)

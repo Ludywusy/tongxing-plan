@@ -14,12 +14,14 @@ from uuid import uuid4
 
 from algorithm.conflict_detector import REQUIRED_MEMBER_IDS
 from algorithm.planner_service import PlanningUnavailable, generate_candidates
-from backend.models import PreferencesRequest
+from backend.change_planner import preview_change
+from backend.models import ChangePreview, PreferencesRequest
 from backend.routes import freeze_route
 from backend.rules_adapter import load_candidate_pool, project_members
 
 _CAPACITY = len(REQUIRED_MEMBER_IDS)
 _ORGANIZER = REQUIRED_MEMBER_IDS[0]
+_RUNNING = ("executing", "change_pending")
 _INVITE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 _SCHEMA = (
     """
@@ -102,6 +104,33 @@ _SCHEMA = (
         FOREIGN KEY (room_id, started_by) REFERENCES members (room_id, member_id)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS plan_changes (
+        preview_id TEXT PRIMARY KEY NOT NULL,
+        room_id TEXT NOT NULL,
+        base_number INTEGER NOT NULL,
+        preview TEXT NOT NULL,
+        previous_confirmation TEXT NOT NULL,
+        basis_hash TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','cancelled','applied','invalidated')),
+        decided_by TEXT,
+        decided_at TEXT,
+        result_number INTEGER,
+        CHECK ((status = 'applied' AND result_number IS NOT NULL AND result_number = base_number + 1)
+               OR (status <> 'applied' AND result_number IS NULL)),
+        UNIQUE (room_id, result_number),
+        FOREIGN KEY (room_id, base_number) REFERENCES plans (room_id, plan_number),
+        FOREIGN KEY (room_id, result_number) REFERENCES plans (room_id, plan_number),
+        FOREIGN KEY (room_id, created_by) REFERENCES members (room_id, member_id),
+        FOREIGN KEY (room_id, decided_by) REFERENCES members (room_id, member_id)
+    )
+    """,
+    """
+    CREATE UNIQUE INDEX IF NOT EXISTS one_pending_change ON plan_changes(room_id)
+    WHERE status = 'pending'
+    """,
 )
 _ROOM_MIGRATION = {
     "collection_round": 1,
@@ -128,6 +157,14 @@ def _canonical_json(value: dict) -> str:
 
 def _digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _planning_hash(room, members, pool) -> str:
+    return _digest(_canonical_json({
+        "trip_date": room["trip_date"], "timezone": room["timezone"], "members": members,
+        "dataset_version": pool.dataset_version, "planner_version": pool.planner_version,
+        "dataset_digest": pool.digest,
+    }))
 
 
 def _member(member_id: str, display_name: str) -> dict:
@@ -441,6 +478,14 @@ class RoomStore:
     def _plan_state(connection: sqlite3.Connection, room_id: str, plan: dict | None) -> dict:
         locked = progress = None
         if plan is not None:
+            approved = connection.execute(
+                "SELECT 1 FROM plan_changes WHERE room_id = ? AND result_number = ? AND status = 'applied'",
+                (room_id, int(plan["version"][1:])),
+            ).fetchone()
+            if approved:
+                return {"selected_plan": plan, "locked_plan": plan, "confirmation_progress": {
+                    "mode": "organizer_change", "confirmed_member_ids": [], "required_count": 0,
+                }}
             confirmed = [
                 row["member_id"] for row in connection.execute(
                     "SELECT member_id FROM confirmations WHERE room_id = ? AND plan_number = ? ORDER BY member_id",
@@ -484,6 +529,48 @@ class RoomStore:
                                state["confirmation_progress"])
         return self._materialize(batch, current, json.loads(batch["candidates"]))
 
+    def _execution(self, connection, room, batch, plan, candidates):
+        """重放每次决定的冻结快照。读房间和导出都不重查报价或调用规划器。"""
+        room_id = room["room_id"]
+        start = connection.execute(
+            "SELECT plan_number, started_by, started_at FROM trip_starts WHERE room_id = ?", (room_id,),
+        ).fetchone()
+        inconsistent = StorageError(409, "INVALID_PHASE", "执行记录与当前计划不一致，请核查房间。")
+        if not start or not plan:
+            raise inconsistent
+        number = start["plan_number"]
+        active = {
+            **self._materialize(batch, {**plan, "version": f"v{number}"}, candidates),
+            "started_by": start["started_by"], "started_at": start["started_at"],
+        }
+        pending, history = None, []
+        for row in connection.execute("SELECT * FROM plan_changes WHERE room_id = ? ORDER BY rowid", (room_id,)):
+            preview = json.loads(row["preview"])
+            if (row["base_number"] != number or preview["candidate_id"] != plan["candidate_id"]
+                    or preview["base_version"] != active["version"] or pending is not None):
+                raise inconsistent
+            if row["status"] == "pending":
+                pending = preview
+                continue
+            if row["status"] == "applied":
+                number = row["result_number"]
+                active.update({key: preview["replacement"][key] for key in (
+                    "display_name", "window", "nodes", "cost_per_member", "team_cost", "route"
+                )})
+                active["version"] = f"v{number}"
+            history.append({
+                "preview_id": row["preview_id"], "candidate_id": plan["candidate_id"],
+                "base_version": preview["base_version"], "result_version": active["version"],
+                "status": row["status"], "event": preview["event"],
+                "reason": preview["reason"] if row["status"] != "invalidated" else "变更依据已更新，请重新预览。",
+                "decided_by": row["decided_by"], "decided_at": row["decided_at"],
+                "previous_confirmation": json.loads(row["previous_confirmation"]),
+                "changed_node_ids": preview["changed_node_ids"] if row["status"] == "applied" else [],
+            })
+        if active["version"] != plan["version"] or (pending is not None) != (room["phase"] == "change_pending"):
+            raise inconsistent
+        return {"active_plan": active, "pending_change": pending, "change_history": history}
+
     def _snapshot(self, connection: sqlite3.Connection, room: sqlite3.Row, member_id: str) -> dict:
         batch = self._batch(connection, room)
         plan = self._plan(connection, batch)
@@ -521,21 +608,12 @@ class RoomStore:
                 "my_candidate_id": votes.get(member_id),
                 "recommended_candidate_id": recommendation,
             }
-        active = None
-        if room["phase"] == "executing":
-            start = connection.execute(
-                "SELECT plan_number, started_by, started_at FROM trip_starts WHERE room_id = ?",
-                (room["room_id"],),
-            ).fetchone()
-            if not start or not plan or plan["version"] != f"v{start['plan_number']}":
-                raise StorageError(409, "INVALID_PHASE", "执行记录与当前计划不一致，请核查房间。")
-            active = {
-                **self._materialize(batch, plan, candidates),
-                "started_by": start["started_by"], "started_at": start["started_at"],
-            }
+        execution = {"active_plan": None, "pending_change": None, "change_history": []}
+        if room["phase"] in _RUNNING:
+            execution = self._execution(connection, room, batch, plan, candidates)
         return {
             **dict(room),
-            "active_plan": active,
+            **execution,
             "capacity": _CAPACITY,
             "organizer_member_id": _ORGANIZER,
             "viewer_member_id": member_id,
@@ -578,12 +656,7 @@ class RoomStore:
 
         try:
             pool = load_candidate_pool()
-            planning_input = {
-                "trip_date": trip_date, "timezone": time_zone, "members": members,
-                "dataset_version": pool.dataset_version, "planner_version": pool.planner_version,
-                "dataset_digest": pool.digest,
-            }
-            input_hash = _digest(_canonical_json(planning_input))
+            input_hash = _planning_hash(room, members, pool)
             candidates, summary = generate_candidates(pool, trip_date, time_zone, members)
             for candidate in candidates:
                 if candidate["rule_result"]["status"] == "feasible":
@@ -699,11 +772,121 @@ class RoomStore:
                 **self._plan_state(connection, room_id, current),
             }
 
+    def _change_context(self, connection, room_id, token, base_version):
+        room, actor = self._authorize(connection, room_id, token)
+        self._require_organizer(actor)
+        if room["phase"] not in _RUNNING:
+            raise StorageError(409, "INVALID_PHASE", "请先开始行程。", {"phase": room["phase"]})
+        state = self._snapshot(connection, room, actor)
+        current = state["selected_plan"]
+        if base_version != current["version"]:
+            raise self._stale_plan({**current, "version": base_version}, current)
+        return state, actor
+
+    @staticmethod
+    def _review(state, event, preview_id):
+        # 仅核对本机发布时的同一份数据包。持有写锁期间不请求地图或模型。
+        members = project_members(state["members"])
+        try:
+            pool = load_candidate_pool()
+            if _planning_hash(state, members, pool) != state["candidate_batch"]["input_hash"]:
+                pool = None
+        except PlanningUnavailable:
+            pool = None
+        draft = preview_change(state, pool, event, members)
+        if draft["can_apply"]:
+            draft["preview_id"] = preview_id
+        return ChangePreview.model_validate(draft).model_dump()
+
+    @staticmethod
+    def _change_hash(state, draft):
+        return _digest(_canonical_json({
+            "room_id": state["room_id"], "plan": state["active_plan"], "draft": draft,
+            "input_hash": state["candidate_batch"]["input_hash"],
+            "confirmation": state["confirmation_progress"],
+        }))
+
+    def preview_plan_change(self, room_id: str, token: str, base_version: str, event: dict) -> dict:
+        with self._transaction(write=True) as connection:
+            state, actor = self._change_context(connection, room_id, token, base_version)
+            if state["pending_change"]:
+                raise StorageError(409, "CHANGE_PENDING", "请先取消或批准当前预览。")
+            draft = self._review(state, event, f"p-{uuid4().hex}")
+            if not draft["can_apply"]:
+                return {"room_id": room_id, "phase": "executing", "preview": draft}
+            connection.execute(
+                """
+                INSERT INTO plan_changes (
+                    preview_id, room_id, base_number, preview, previous_confirmation, basis_hash,
+                    created_by, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (draft["preview_id"], room_id, int(base_version[1:]), _canonical_json(draft),
+                 _canonical_json(state["confirmation_progress"]), self._change_hash(state, draft),
+                 actor, datetime.now(timezone.utc).isoformat()),
+            )
+            connection.execute("UPDATE rooms SET phase = 'change_pending' WHERE room_id = ?", (room_id,))
+            return {"room_id": room_id, "phase": "change_pending", "preview": draft}
+
+    def decide_change(self, room_id: str, token: str, preview_id: str, base_version: str, *, apply: bool) -> dict:
+        with self._transaction(write=True) as connection:
+            state, actor = self._change_context(connection, room_id, token, base_version)
+            current = state["selected_plan"]
+            inactive = StorageError(
+                409, "PREVIEW_INACTIVE", "此预览已经取消或失效，请按当前计划重新预览。",
+                {"preview_id": preview_id, "base_version": base_version, "current": current},
+            )
+            draft = state["pending_change"]
+            row = connection.execute(
+                """SELECT basis_hash FROM plan_changes
+                   WHERE room_id = ? AND preview_id = ? AND status = 'pending' AND base_number = ?""",
+                (room_id, preview_id, int(base_version[1:])),
+            ).fetchone()
+            if row is None or draft is None or draft["preview_id"] != preview_id:
+                raise inactive
+
+            number = None
+            status = "cancelled"
+            if apply:
+                # 同一写事务内复检。以原快照和整份替代为准，旧客户端不能提交或覆盖节点。
+                fresh = self._review(state, draft["event"], preview_id)
+                if (not fresh["can_apply"] or fresh != draft or fresh["rule_result"]["status"] != "feasible"
+                        or self._change_hash(state, fresh) != row["basis_hash"]):
+                    status = "invalidated"
+                else:
+                    number = int(base_version[1:]) + 1
+                    connection.execute(
+                        "INSERT INTO plans (room_id, plan_number, batch_id, candidate_id) VALUES (?, ?, ?, ?)",
+                        (room_id, number, state["candidate_batch"]["candidate_batch_id"], current["candidate_id"]),
+                    )
+                    status = "applied"
+
+            connection.execute(
+                """UPDATE plan_changes SET status = ?, decided_by = ?, decided_at = ?, result_number = ?
+                   WHERE room_id = ? AND preview_id = ? AND status = 'pending'""",
+                (status, actor, datetime.now(timezone.utc).isoformat(), number, room_id, preview_id),
+            )
+            connection.execute("UPDATE rooms SET phase = 'executing' WHERE room_id = ?", (room_id,))
+            result = {"room_id": room_id, "phase": "executing", "pending_change": None}
+            if status == "cancelled":
+                return {**result, "retained_plan": current}
+            if status == "applied":
+                changed = draft["changed_node_ids"]
+                old_ids = {n["node_id"] for n in state["active_plan"]["nodes"]}
+                return {
+                    **result, "applied_plan": {**current, "version": f"v{number}"},
+                    "replaced_node_ids": changed,
+                    "replacement_node_ids": [n["node_id"] for n in draft["replacement"]["nodes"]
+                                             if n["node_id"] not in old_ids],
+                }
+        # 依据发生变化时提交失效记录，释放未决状态；未写入新计划。
+        raise inactive
+
     def export_source(self, room_id: str, token: str, requested: dict) -> tuple[str, str, dict]:
         # 两次读取都使用同一个只读事务内的身份、版本和内容，不在房间中保存授权。
         with self._transaction() as connection:
             room, member_id = self._authorize(connection, room_id, token)
-            if room["phase"] == "executing":
+            if room["phase"] in _RUNNING:
                 plan = self._snapshot(connection, room, member_id)["active_plan"]
                 current = {key: plan[key] for key in ("candidate_id", "version")}
                 if requested != current:
@@ -716,7 +899,7 @@ class RoomStore:
         with self._transaction(write=True) as connection:
             room, member_id = self._authorize(connection, room_id, token)
             self._require_organizer(member_id)
-            if room["phase"] == "executing":
+            if room["phase"] in _RUNNING:
                 state = self._snapshot(connection, room, member_id)
                 current = {key: state["active_plan"][key] for key in ("candidate_id", "version")}
                 if requested != current:
