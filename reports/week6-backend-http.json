@@ -1,0 +1,36 @@
+{
+  "scope": "合成四身份，4 个独立 Uvicorn 进程，临时 SQLite，模拟路线。未安装 APK 或写入日历、剪贴板。",
+  "physical_devices": 0,
+  "dataset_version": "lzu-poi-1.0.0",
+  "input": "fixtures/week6-change-cases.json",
+  "restored_members": {
+    "pending": 4,
+    "cancelled": 4,
+    "applied": 4
+  },
+  "candidate_id": "w2-3730d66a",
+  "version": "v2",
+  "old_confirmed": 4,
+  "new_authorization": "organizer_change",
+  "rain": {
+    "wait_minutes": 7,
+    "team_cost_cents": 4000,
+    "returned_at": "2026-12-05T16:12:00+08:00"
+  },
+  "denials": [
+    "PREVIEW_INACTIVE",
+    "FORBIDDEN",
+    "STALE_PLAN_VERSION"
+  ],
+  "exports": [
+    "stale_calendar_rejected",
+    "v2_calendar_utc",
+    "v2_notification_local"
+  ],
+  "closure_replacement": "poi-waterwheel",
+  "delay_return_time": {
+    "10": "16:31",
+    "39": "17:00"
+  },
+  "delay_40": "RETURN_AFTER_WINDOW"
+}

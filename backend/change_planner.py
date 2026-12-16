@@ -133,6 +133,7 @@ def _schedule(plan, revisions, event):
         append(node, row, mapping[old_id])
     return nodes, timeline, mapping, added
 
+
 def _check_place(row, place, events):
     demo = place["demonstration"]
     opening = demo.get("opening")
@@ -239,6 +240,7 @@ def _proposal(pool, plan, fixture, events, index, revisions):
         "delta_team_cost": updated["team_cost"] - plan["team_cost"],
     }
     return replacement, rule
+
 
 def preview_change(state: dict, pool: CandidatePool | None, event: dict, members: list[dict]) -> dict:
     """从执行快照计算完整预览。失效、无解和缺项都没有可批准的替换。"""
