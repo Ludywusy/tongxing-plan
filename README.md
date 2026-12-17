@@ -10,6 +10,7 @@
 - [Flutter 与 FastAPI 接口契约（待复核）](docs/api-contract.md)
 - [第二周共享房间服务启动与联调](docs/week2-backend-run.md)
 - [第二周 Android 客户端与安装包](docs/week2-android.md)
+- [第六周行程变更接口、样例与四机联调](docs/week6-backend-handoff.md)
 - [数据说明](research/README.md)
 - [D 组 POI、交通与质检报告](reports/week2-data-quality.md)
 

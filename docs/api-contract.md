@@ -8,7 +8,7 @@
 
 - 基址为 `/api/v0.1`，请求和响应均用 JSON。下面的时间、金额、成员、候选和节点对应[共享演示样例](../fixtures/demo-trip.json)。示例房间为 `r-demo`，样例邀请码和成员凭证只用于说明格式。
 - 建房发放发起人身份 `m01`；同一邀请码给另外三台手机各分配一个独立身份 `m02`–`m04`。服务端以 `Authorization: Bearer <member_token>` 识别房间成员。邀请码只用于加入，显示名只用于展示，请求体不得传入 `member_id`、`actor_id` 或角色来指定操作者。客户端应保存本机凭证，禁止在界面或日志展示。
-- `organizer` 也是组内成员，同样要提交个人偏好、投票和确认所选版本。每个成员可改自己的偏好、读取房间快照、投自己的票及确认当前版本。仅发起人可发布候选、选或改选、返回补填、开始行程及处理降雨变更。服务端检查所有权限和阶段。
+- `organizer` 也是组内成员，同样要提交个人偏好、投票和确认所选版本。每个成员可改自己的偏好、读取房间快照、投自己的票及确认当前版本。仅发起人可发布候选、选或改选、返回补填、开始行程及处理行程变更。服务端检查所有权限和阶段。
 - 成员、候选、节点 ID 均按字符串处理，稳定且不复用；成员 ID 在房间内唯一。金额均为人民币整数分，例如 `6400` 为 64 元。时间用带偏移的 ISO 8601，例如 `2026-11-21T13:30:00+08:00`，房间时区为 `Asia/Shanghai`。时间窗的开始必须早于结束。
 - HTTP 成功返回下列业务对象；所有失败使用第 5 节的 `error` 结构。快照通过 GET 读取。App 在成功写入后以及重进房间时刷新；四机验收可手动刷新，不依赖实时推送。
 
@@ -26,6 +26,11 @@
 | 确认同一版本 | `POST /rooms/{room_id}/confirmations` | 房间成员本人 | 已实现 |
 | 返回收集 | `POST /rooms/{room_id}/reopen` | 发起人 | 已实现 |
 | 自然语言抽取偏好草稿 | `POST /rooms/{room_id}/preferences/me/extract` | 收集阶段的房间成员本人 | 已实现，待跨端联调 |
+| 查询分段路线 | `POST /rooms/{room_id}/routes/lookup` | 房间成员 | 已实现 |
+| 开始行程 | `POST /rooms/{room_id}/start` | 发起人 | 已实现 |
+| 预览或确认导出 | `POST /rooms/{room_id}/exports/preview`、`/exports/confirm` | 房间成员本人 | 已实现，设备写入待真机核对 |
+| 预览行程变更 | `POST /rooms/{room_id}/changes/preview` | 发起人 | 已实现，模拟事件 |
+| 取消或批准变更 | `POST /rooms/{room_id}/changes/cancel`、`/changes/apply` | 发起人 | 已实现，四机待联调 |
 
 ### 2.1 建房
 
@@ -715,123 +720,71 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 2. 取消即丢弃预览。单独确认对应动作后，向 `POST /rooms/{room_id}/exports/confirm` 重发上述三个字段，并带 `preview_id` 和布尔值 `confirmed: true`。接口重新鉴权、核对版本和用途，返回 `media_type` 和 `content`。只有确认成功且仍是本次操作才允许客户端写入。超时、取消、切换成员或收到 409 时终止写入，刷新后重新预览。
 3. 日历为 UTF-8 iCalendar，事件起止使用 UTC，客户端按原文写入 .ics。通知为注明北京时间的纯文本。服务只返回内容，不创建文件、不修改剪贴板、不代发消息。两种操作均不改房间。
 
-## 3. 第六周变更接口（预留）
+## 3. 第六周行程变更
 
-第五周已开放第 2.13 节中的开始行程与导出。下列变更接口仍是第六周的对接约定。
+[联调步骤](week6-backend-handoff.md) · [三类响应及前后快照节选](../fixtures/week6-change-previews.json) · [HTTP 复验摘要](../reports/week6-backend-http.json)
 
-变更由发起人在 `executing` 发起。预览基于当前正在执行的版本，先找降雨窗内有正时长重叠的户外活动节点，再用 B 的检测器检查替换后的整条行程。固定演示由服务端从样例取替代，客户端只提交雨情。可行时生成唯一活动预览并进入 `change_pending`，原行程继续有效；先确认或取消当前预览，才能做下一次预览。无影响、无替代或替代检测未通过时，返回影响信息，`can_apply: false`、`preview_id: null`，继续执行原版本。预览结果的 `replacement` 无可选替代时为 `null`；无检测结果时 `rule_result` 为 `null`。
+沿用 `/api/v0.1/rooms/{room_id}` 前缀和成员凭证。四人确认同一版后，发起人先调用第 2.13 节的 `/start`。所有成员均可读取房间快照，只有发起人可以提交下列三个操作。模拟日期为 2026-12-05，时区 Asia/Shanghai，费用为整数分。
 
-### 3.1 降雨预览
+### 3.1 预览
 
-`POST /rooms/r-demo/changes/preview` 请求：
+`POST /changes/preview`。只提交当前生效版本和一个事件。服务端从已保存的计划、四人限制和同批数据复算，拒绝客户端传入角色、替代路线、费用或校验结论。
 
 ```json
 {
   "base_version": "v1",
-  "rain_event": {
-    "event_id": "rain-01",
+  "event": {
+    "event_id": "E01",
     "type": "rain",
-    "window": { "start": "2026-11-21T14:00:00+08:00", "end": "2026-11-21T15:00:00+08:00" },
-    "source": {
-      "type": "simulated",
-      "note": "固定演示数据",
-      "retrieved_at": "2026-11-21T13:45:00+08:00"
-    }
+    "window": {"start": "2026-12-05T13:50:00+08:00", "end": "2026-12-05T15:00:00+08:00"},
+    "source": {"type": "simulated", "note": "出发前模拟预报", "retrieved_at": "2026-12-05T13:20:00+08:00"}
   }
 }
 ```
 
-`200 OK`（可行预览；`pending_change` 即响应中的 `preview` 对象）：
+- 三类事件均需非空编号、有效时间窗和模拟来源。时间必须带偏移量。演示时以来源的 `retrieved_at` 作为模拟触发时刻，另存服务器实际操作时间。触发前已经开始的节点不可改写。
+- `rain` 只命中与雨窗有正时长交集的户外活动。兼容旧请求字段 `rain_event`，不得与 `event` 同传。
+- `closure` 另带 `place_id`，按地点 ID 和时间交集定位。 `delay` 另带有向 `segment_id` 和正整数 `delay_minutes`，只作用于对应方向和时段。
+- [共用请求与独立预期](../fixtures/week6-change-cases.json)中，`feasible` 使用水车线，`infeasible` 另建市博线房间，`inactive` 在取消后重放。另有端点相接、闭馆和延误 10 分钟。成员表沿用 `fixtures/week5-room-input.json`，仅按分组替换兴趣。独立测试每次从指定候选的 v1 开始，实际操作必须读回当前版本。
 
-```json
-{
-  "room_id": "r-demo",
-  "phase": "change_pending",
-  "preview": {
-    "preview_id": "p1",
-    "candidate_id": "c02",
-    "base_version": "v1",
-    "can_apply": true,
-    "rain_event": {
-      "event_id": "rain-01",
-      "type": "rain",
-      "window": { "start": "2026-11-21T14:00:00+08:00", "end": "2026-11-21T15:00:00+08:00" },
-      "source": {
-        "type": "simulated",
-        "note": "固定演示数据",
-        "retrieved_at": "2026-11-21T13:45:00+08:00"
-      }
-    },
-    "affected_node_ids": ["c02-n02"],
-    "unchanged_node_ids": ["c02-n01", "c02-n03", "c02-n04"],
-    "replacement": {
-      "replaces": "c02-n02",
-      "node": {
-        "node_id": "c02-n02-r1",
-        "start": "2026-11-21T14:00:00+08:00",
-        "end": "2026-11-21T15:00:00+08:00",
-        "kind": "activity",
-        "place_tag": "gallery_indoor",
-        "indoor": true
-      },
-      "cost_per_member": { "m01": 6400, "m02": 6400, "m03": 6400, "m04": 6400 }
-    },
-    "reason": "c02-n02 是与模拟降雨时间窗重叠的户外活动。室内替代已通过整程硬约束复检。",
-    "rule_result": {
-      "candidate_id": "c02",
-      "fixture_version": "1.1",
-      "input_fingerprint": "6f48265c",
-      "status": "feasible",
-      "reasons": [],
-      "missing_fields": []
-    }
-  }
-}
-```
+成功返回 HTTP 200，包含 `room_id`、`phase` 和 `preview`。有可行建议时进入 `change_pending`，快照中的 `pending_change` 等于本次 `preview`。一个房间只能有一份有效预览。未决期间地图、费用及导出继续读取 `active_plan`。
 
-### 3.2 确认应用与取消
-
-`POST /rooms/r-demo/changes/apply` 请求：
-
-```json
-{ "preview_id": "p1", "base_version": "v1" }
-```
-
-`200 OK`（发起人明确确认后）：
-
-```json
-{
-  "room_id": "r-demo",
-  "phase": "executing",
-  "applied_plan": { "candidate_id": "c02", "version": "v2" },
-  "replaced_node_ids": ["c02-n02"],
-  "replacement_node_ids": ["c02-n02-r1"],
-  "pending_change": null
-}
-```
-
-`POST /rooms/r-demo/changes/cancel` 接受同一个请求结构，成功返回 `200 OK`：
-
-```json
-{
-  "room_id": "r-demo",
-  "phase": "executing",
-  "retained_plan": { "candidate_id": "c02", "version": "v1" },
-  "pending_change": null
-}
-```
-
-应用前，服务端检查 `base_version` 仍为当前版本、`preview_id` 仍待确认且替代可行，然后将替换记录到新版本并保留未受影响节点。原候选和 v1 确认事件保持原样，v2 另记发起人授权及变更事件。取消不产生新版本；取消、应用或被其他更新作废后，同一预览不可再使用。任一路径发生冲突时，App 刷新快照，再按当前版本预览。
-
-| 场景 | 版本、确认及页面处理 |
+| 预览字段 | 含义 |
 | --- | --- |
-| 改选候选 | 分配新版本，当前确认人数归零，历史确认仍归属原候选版本。不能将旧确认用于新选择。 |
-| 可行预览 | 绑定唯一 `preview_id` 与当前 `base_version`；原行程、费用及确认保持有效。页面展示预览与实际执行版本的差别。 |
-| 取消或替代失败 | 保留当前计划版本、节点和确认；取消记录进入历史，不产生新版本。失败原因可展示，不能启用应用按钮。 |
-| 应用变更 | 生成新版本，仅替换指定节点并采用复检过的整程时间及费用。当前 `confirmed_member_ids` 清空，四次 v1 成员确认留在历史；v2 另记录发起人的身份、时间、基线版本和预览编号。 |
-| 旧版本或失效预览 | 返回 409，不改当前行程。版本落后为 `STALE_PLAN_VERSION`；基线仍相同但预览已取消或编号不匹配为 `PREVIEW_INACTIVE`，刷新后重新预览。 |
+| `preview_id`、`candidate_id`、`base_version`、`can_apply` | 唯一预览编号、原候选、原版本及能否批准。只有复检通过才生成预览编号。 |
+| `event`、`rain_event` | 规范事件，降雨时另保留原字段。 |
+| `affected_node_ids`、`dependent_node_ids` | 直接命中和因依赖需要复算的原节点。 |
+| `changed_node_ids`、`unchanged_node_ids` | 建议实际替换或移除、原样保留的节点。建议不可用时，实际执行版全部保留。 |
+| `replacement` | 建议的完整 `nodes`、`window`、`route`、`display_name`、`cost_per_member`、`team_cost`，不预分配版本。主替换为 `replaces` 和 `node`。旧到新 ID 见 `node_mapping`，删除时对应 null，新增见 `added_node_ids`。 |
+| `replacement.delta_minutes`、`delta_per_member`、`delta_team_cost` | 整程时长差、逐人费用差和全组费用差，均按建议减原值。 |
+| `reason_code`、`reason`、`rule_result` | 处理原因和整程复检结果。缺数据或无影响时可无规则结果。 |
 
-取消预览 `p1` 后，即使计划仍为 v1，再应用同一个 `p1/v1` 也应返回 `409 PREVIEW_INACTIVE`：
+无影响、条件不足、无替代或复检不通过仍返回 200，`phase=executing`、`can_apply=false`、`preview_id=null`、`replacement=null`，不保存待批建议。客户端展示原因，隐藏批准按钮。
+
+### 3.2 取消与批准
+
+`POST /changes/cancel` 或 `POST /changes/apply` 只接受同一份请求体。示意编号 `p1` 必须换成本次服务返回值。批准须由发起人明确操作，超时先刷新房间。
+
+```json
+{"preview_id": "p1", "base_version": "v1"}
+```
+
+- 取消成功返回 `room_id`、`phase: "executing"`、`retained_plan: {"candidate_id":"w2-3730d66a","version":"v1"}` 和 `pending_change: null`。重放同一编号失败。
+- 批准成功返回 `room_id`、`phase: "executing"`、`applied_plan: {"candidate_id":"w2-3730d66a","version":"v2"}`、`replaced_node_ids`、`replacement_node_ids` 和 `pending_change: null`。四人刷新后以新版 `active_plan` 为准，已打开的旧版导出需要重开。
+- 原候选和旧版 4/4 确认保留。新版的 `selected_plan` 与 `locked_plan` 指向同一新引用，`confirmation_progress` 使用 `organizer_change`、空确认列表和要求人数 0。端上显示“发起人已批准变更”。`change_history` 按决定顺序列出事件、预览编号、前后版本、原确认、操作人、时间、理由和变更节点。
+
+### 3.3 错误与恢复
+
+| HTTP | 错误码 | 处理 |
+| --- | --- | --- |
+| 401 / 403 | `MEMBER_TOKEN_INVALID` / `FORBIDDEN` | 核对身份，普通成员仅刷新读取。 |
+| 409 | `INVALID_PHASE` / `CHANGE_PENDING` | 先进入执行，或先处理唯一未决建议。 |
+| 409 | `STALE_PLAN_VERSION` | 版本已更新。丢弃旧建议和导出预览，按当前版重新操作。 |
+| 409 | `PREVIEW_INACTIVE` | 同版预览已取消、无效或编号不符。刷新后按最新状态处理。 |
+| 422 | `INVALID_INPUT` | 核对事件类型、字段、时区、时间顺序和延误分钟。 |
+| 503 | `STORAGE_BUSY` / `STORAGE_UNAVAILABLE` | 等待响应头建议的时长，再只读刷新。未核实结果前不补发批准。 |
+
+旧编号重放的示例响应如下。
 
 ```json
 {
@@ -839,9 +792,8 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
     "code": "PREVIEW_INACTIVE",
     "message": "此预览已经取消或失效，请按当前计划重新预览。",
     "details": {
-      "preview_id": "p1",
-      "base_version": "v1",
-      "current": { "candidate_id": "c02", "version": "v1" }
+      "preview_id": "p1", "base_version": "v1",
+      "current": {"candidate_id": "w2-3730d66a", "version": "v1"}
     }
   }
 }
@@ -921,7 +873,7 @@ B 的直接调用接口目前只校验预算口径字段是否完整，尚未换
 | 409 | `EXPORT_PREVIEW_MISMATCH` / `EXPORT_INCOMPLETE` | 当前成员、操作或内容不符时重新预览。缺少集合地点时先核对行程。 |
 | 409 | `IDEMPOTENCY_CONFLICT` | 原幂等键与不同请求冲突；确认建立新操作后使用新键。 |
 | 422 | `INVALID_INPUT` | 使用 `details.fields` 中的 `field` 和 `message` 定位表单错误，修正后可重试。例如 `{"fields":[{"field":"allowed_transport","message":"请至少选择一种可接受的交通方式。"}]}`。 |
-| 503 | `STORAGE_BUSY` | 参考 `Retry-After` 稍后重试，保留当前表单及建房或加入的原请求键。 |
+| 503 | `STORAGE_BUSY` / `STORAGE_UNAVAILABLE` | 参考 `Retry-After` 稍后刷新，保留当前表单及建房或加入的原请求键。 |
 | 503 | `PLANNING_UNAVAILABLE` | 规划器暂时不可用。保留已提交资料，刷新后可重新发布。 |
 | 503 | `EXTRACTION_UNAVAILABLE` | 抽取上游超时、限流、不可用或返回无效结构。保留原文并允许重试或切换手填。`details` 带 `request_id` 和 `reason`。 |
 

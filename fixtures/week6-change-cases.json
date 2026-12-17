@@ -1,0 +1,96 @@
+{
+  "fixture_version": "week6-room-1",
+  "note": "模拟输入与独立验收预期。每项从新房间开始。先读 week5-room-input.json，按成员顺序替换 interest_tags，其余字段沿用原表。按候选 ID 投票、锁定、开始，不按卡片位置选择。",
+  "forms": "week5-room-input.json",
+  "interests": {
+    "demo": ["theme_park", "landmark", "outdoor", "library"],
+    "delay": ["museum", "indoor", "library", "outdoor"]
+  },
+  "cases": {
+    "feasible": {
+      "input": "demo",
+      "candidate_id": "w2-3730d66a",
+      "request": {
+        "base_version": "v1",
+        "rain_event": {
+          "event_id": "E01", "type": "rain",
+          "window": {"start": "2026-12-05T13:50:00+08:00", "end": "2026-12-05T15:00:00+08:00"},
+          "source": {"type": "simulated", "note": "出发前模拟预报", "retrieved_at": "2026-12-05T13:20:00+08:00"}
+        }
+      },
+      "expected": {
+        "phase": "change_pending", "can_apply": true,
+        "affected_node_ids": ["w2-3730d66a-n02"],
+        "dependent_node_ids": ["w2-3730d66a-n01", "w2-3730d66a-n03"],
+        "unchanged_node_ids": ["w2-3730d66a-n04", "w2-3730d66a-n05"],
+        "segment_ids": ["t06b", "t10a", "t03a"], "wait_minutes": 7,
+        "return_at": "2026-12-05T16:12:00+08:00", "team_cost": 4000
+      }
+    },
+    "infeasible": {
+      "input": "delay",
+      "candidate_id": "w2-66b4c876",
+      "request": {
+        "base_version": "v1",
+        "event": {
+          "event_id": "E05-40", "type": "delay", "segment_id": "t05a", "delay_minutes": 40,
+          "window": {"start": "2026-12-05T14:48:00+08:00", "end": "2026-12-05T15:08:00+08:00"},
+          "source": {"type": "simulated", "note": "市博出发前模拟公交延误", "retrieved_at": "2026-12-05T14:40:00+08:00"}
+        }
+      },
+      "expected": {
+        "phase": "executing", "can_apply": false, "preview_id": null, "replacement": null,
+        "affected_node_ids": ["w2-66b4c876-n03"], "attempted_return_at": "2026-12-05T17:01:00+08:00",
+        "active_return_at": "2026-12-05T16:21:00+08:00", "reason_code": "RETURN_AFTER_WINDOW"
+      }
+    },
+    "inactive": {
+      "setup": "在 feasible 房间使用本次 preview_id 和 base_version 先取消，再重放原批准。示意编号 p1 须替换。",
+      "request": {"preview_id": "p1", "base_version": "v1"},
+      "expected": {
+        "http_status": 409,
+        "error": {
+          "code": "PREVIEW_INACTIVE",
+          "message": "此预览已经取消或失效，请按当前计划重新预览。",
+          "details": {"preview_id": "p1", "base_version": "v1", "current": {"candidate_id": "w2-3730d66a", "version": "v1"}}
+        }
+      }
+    },
+    "boundary": {
+      "input": "demo", "candidate_id": "w2-3730d66a",
+      "request": {
+        "base_version": "v1",
+        "event": {
+          "event_id": "E02", "type": "rain",
+          "window": {"start": "2026-12-05T14:40:00+08:00", "end": "2026-12-05T15:00:00+08:00"},
+          "source": {"type": "simulated", "note": "雨窗与活动仅端点相接", "retrieved_at": "2026-12-05T13:20:00+08:00"}
+        }
+      },
+      "expected": {"can_apply": false, "phase": "executing", "reason_code": "NO_IMPACT", "affected_node_ids": []}
+    },
+    "closure": {
+      "input": "demo", "candidate_id": "w2-ebd1bc18",
+      "request": {
+        "base_version": "v1",
+        "event": {
+          "event_id": "E03", "type": "closure", "place_id": "poi-library-east",
+          "window": {"start": "2026-12-05T13:30:00+08:00", "end": "2026-12-05T15:00:00+08:00"},
+          "source": {"type": "simulated", "note": "模拟图书馆东区闭馆", "retrieved_at": "2026-12-05T13:20:00+08:00"}
+        }
+      },
+      "expected": {"can_apply": true, "phase": "change_pending", "affected_node_ids": ["w2-ebd1bc18-n02"], "exclude_place_id": "poi-library-east"}
+    },
+    "delay": {
+      "input": "delay", "candidate_id": "w2-66b4c876",
+      "request": {
+        "base_version": "v1",
+        "event": {
+          "event_id": "E04", "type": "delay", "segment_id": "t05a", "delay_minutes": 10,
+          "window": {"start": "2026-12-05T14:48:00+08:00", "end": "2026-12-05T15:08:00+08:00"},
+          "source": {"type": "simulated", "note": "模拟公交延误", "retrieved_at": "2026-12-05T14:40:00+08:00"}
+        }
+      },
+      "expected": {"can_apply": true, "phase": "change_pending", "return_at": "2026-12-05T16:31:00+08:00", "team_cost": 1600}
+    }
+  }
+}

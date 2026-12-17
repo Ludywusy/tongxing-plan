@@ -1,6 +1,7 @@
 """FastAPI 共用房间入口，SQLite 负责保存已加入身份与提交状态。"""
 
 import os
+import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -17,6 +18,7 @@ from backend.exports import confirmed_payload, export_preview
 from backend.extraction import extract_preferences
 from backend.extraction_provider import ExtractionProvider
 from backend.models import (
+    AppliedChange, CancelledChange, ChangeDecision, ChangeRequest, PreviewResult,
     BatchRequest, ConfirmationRequest, ConfirmationResult, CreateRoomRequest, CreatedRoom, ErrorResponse,
     ExportConfirmation, ExportRequest, ExtractionRequest, JoinRoomRequest, Membership, PreferencesRequest,
     PublishCandidatesRequest,
@@ -55,7 +57,7 @@ Store = Annotated[RoomStore, Depends(get_store)]
 
 def error_response(status: int, code: str, message: str, details: dict | None = None) -> JSONResponse:
     headers = {"WWW-Authenticate": "Bearer"} if status == 401 else {}
-    if code == "STORAGE_BUSY":
+    if code in {"STORAGE_BUSY", "STORAGE_UNAVAILABLE"}:
         headers["Retry-After"] = "1"
     return JSONResponse(
         status_code=status, headers=headers,
@@ -128,6 +130,8 @@ def public_snapshot(state: dict) -> dict:
         "locked_plan": state["locked_plan"],
         "active_plan": state["active_plan"],
         "confirmation_progress": state["confirmation_progress"],
+        "pending_change": state["pending_change"],
+        "change_history": state["change_history"],
     }
 
 
@@ -151,6 +155,11 @@ def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvid
     @application.exception_handler(StorageError)
     async def storage_error(_request: Request, exc: StorageError) -> JSONResponse:
         return error_response(exc.status_code, exc.code, exc.message, exc.details)
+
+    @application.exception_handler(sqlite3.DatabaseError)
+    async def database_error(_request: Request, _exc: sqlite3.DatabaseError) -> JSONResponse:
+        # 存储层已经回滚。客户端先刷新，数据库内部错误与路径不进入响应。
+        return error_response(503, "STORAGE_UNAVAILABLE", "房间暂时无法保存或读取，请稍后刷新核对。")
 
     @application.exception_handler(RequestValidationError)
     async def request_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -218,6 +227,23 @@ def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvid
     @application.post(f"{API_PREFIX}/rooms/{{room_id}}/start", response_model=RoomSnapshot)
     def start(room_id: str, payload: ConfirmationRequest, token: MemberToken, store: Store) -> dict:
         return public_snapshot(store.start_trip(room_id, token, payload.model_dump()))
+
+    change_errors = {code: {"model": ErrorResponse} for code in (401, 403, 409, 503)}
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/changes/preview",
+                      response_model=PreviewResult, responses=change_errors)
+    def preview_change(room_id: str, payload: ChangeRequest, token: MemberToken, store: Store) -> dict:
+        return store.preview_plan_change(room_id, token, payload.base_version, payload.event.model_dump())
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/changes/cancel",
+                      response_model=CancelledChange, responses=change_errors)
+    def cancel_change(room_id: str, payload: ChangeDecision, token: MemberToken, store: Store) -> dict:
+        return store.decide_change(room_id, token, payload.preview_id, payload.base_version, apply=False)
+
+    @application.post(f"{API_PREFIX}/rooms/{{room_id}}/changes/apply",
+                      response_model=AppliedChange, responses=change_errors)
+    def apply_change(room_id: str, payload: ChangeDecision, token: MemberToken, store: Store) -> dict:
+        return store.decide_change(room_id, token, payload.preview_id, payload.base_version, apply=True)
 
     @application.post(f"{API_PREFIX}/rooms/{{room_id}}/exports/preview")
     def preview(room_id: str, payload: ExportRequest, token: MemberToken, store: Store) -> dict:

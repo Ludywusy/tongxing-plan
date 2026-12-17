@@ -1,0 +1,30 @@
+{
+  "scope": "同一台专用模拟器，Android HttpURLConnection 默认连接策略。三次独立运行，使用全新临时库。未安装 Flutter APK，未操作真实日历或剪贴板。",
+  "rounds": 3,
+  "total_http_requests": 381,
+  "per_round": {
+    "android_emulators": 1,
+    "physical_devices": 0,
+    "sdk": "35",
+    "http_requests": 127,
+    "largest_body_bytes": 41321,
+    "timezone": "America/Los_Angeles",
+    "restored_members": {
+      "pending": 4,
+      "cancelled": 4,
+      "applied": 4
+    },
+    "version": "v2",
+    "denials": [
+      "PREVIEW_INACTIVE",
+      "FORBIDDEN",
+      "STALE_PLAN_VERSION"
+    ],
+    "exports": [
+      "stale_calendar_rejected",
+      "v2_calendar_utc",
+      "v2_notification_local"
+    ],
+    "examples_match": true
+  }
+}

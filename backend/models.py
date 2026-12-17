@@ -4,7 +4,7 @@ from datetime import date
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationInfo, field_validator, model_validator
 
 from algorithm.conflict_detector import parse_time
 from core.transport_codes import CANONICAL, normalize_transports
@@ -13,7 +13,7 @@ from core.transport_codes import CANONICAL, normalize_transports
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 NonNegativeInt = Annotated[int, Field(ge=0)]
 RoomRole = Literal["organizer", "member"]
-RoomPhase = Literal["collecting", "candidates", "confirming", "executing"]
+RoomPhase = Literal["collecting", "candidates", "confirming", "executing", "change_pending"]
 PlanVersion = Annotated[str, StringConstraints(pattern=r"^v[1-9][0-9]*$")]
 Declaration = Literal["must", "prefer", "none", "unsure"]
 
@@ -158,6 +158,66 @@ class ConfirmationRequest(RequestModel):
     version: PlanVersion
 
 
+class SimulationSource(RequestModel):
+    type: Literal["simulated"]
+    note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    retrieved_at: str
+
+    @field_validator("retrieved_at")
+    @classmethod
+    def require_offset(cls, value: str) -> str:
+        return TimeWindow.require_offset(value)
+
+
+EventId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+
+
+class SimulationEvent(RequestModel):
+    event_id: EventId
+    window: TimeWindow
+    source: SimulationSource
+
+
+class RainEvent(SimulationEvent):
+    type: Literal["rain"]
+
+
+class ClosureEvent(SimulationEvent):
+    type: Literal["closure"]
+    place_id: EventId
+
+
+class DelayEvent(SimulationEvent):
+    type: Literal["delay"]
+    segment_id: EventId
+    delay_minutes: Annotated[int, Field(gt=0, le=1440)]
+
+
+ChangeEvent = Annotated[RainEvent | ClosureEvent | DelayEvent, Field(discriminator="type")]
+
+
+class ChangeRequest(RequestModel):
+    base_version: PlanVersion
+    event: ChangeEvent
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_original_rain_example(cls, data: object) -> object:
+        # 保留原契约的 rain_event 写法，拒绝同时指定两份事件或用旧字段传其他类型。
+        if isinstance(data, dict) and "rain_event" in data:
+            rain = data["rain_event"]
+            if "event" in data or not isinstance(rain, dict) or rain.get("type") != "rain":
+                raise ValueError("请只提交一个模拟事件。")
+            data = dict(data)
+            data["event"] = data.pop("rain_event")
+        return data
+
+
+class ChangeDecision(RequestModel):
+    preview_id: EventId
+    base_version: PlanVersion
+
+
 class ExportRequest(ConfirmationRequest):
     kind: Literal["calendar", "notification"]
 
@@ -215,7 +275,7 @@ class PlanReference(BaseModel):
 
 
 class ConfirmationProgress(BaseModel):
-    mode: Literal["member_confirmation"]
+    mode: Literal["member_confirmation", "organizer_change"]
     confirmed_member_ids: list[str]
     required_count: int
 
@@ -229,7 +289,7 @@ class SelectionResult(BaseModel):
 
 
 class ConfirmationResult(SelectionResult):
-    phase: Literal["confirming", "executing"]
+    phase: Literal["confirming", "executing", "change_pending"]
     accepted_new: bool
 
 
@@ -269,6 +329,76 @@ class ActivePlan(PublishedPlan):
     started_at: str
 
 
+class Replacement(BaseModel):
+    # 预览没有新版本号。真正批准后才分配下一版。
+    display_name: str
+    window: TimeWindow
+    nodes: list[dict]
+    route: dict
+    team_cost: int
+    cost_per_member: dict[str, int]
+    replaces: str
+    node: dict
+    node_mapping: dict[str, str | None]
+    added_node_ids: list[str]
+    delta_minutes: int
+    delta_team_cost: int
+    delta_per_member: dict[str, int]
+
+
+class ChangePreview(BaseModel):
+    preview_id: str | None
+    candidate_id: str
+    base_version: PlanVersion
+    can_apply: bool
+    event: ChangeEvent
+    rain_event: RainEvent | None = None
+    affected_node_ids: list[str]
+    dependent_node_ids: list[str]
+    changed_node_ids: list[str]
+    unchanged_node_ids: list[str]
+    replacement: Replacement | None
+    reason_code: str
+    reason: str
+    rule_result: dict | None
+
+
+class PreviewResult(BaseModel):
+    room_id: str
+    phase: Literal["executing", "change_pending"]
+    preview: ChangePreview
+
+
+class AppliedChange(BaseModel):
+    room_id: str
+    phase: Literal["executing"]
+    applied_plan: PlanReference
+    replaced_node_ids: list[str]
+    replacement_node_ids: list[str]
+    pending_change: None = None
+
+
+class CancelledChange(BaseModel):
+    room_id: str
+    phase: Literal["executing"]
+    retained_plan: PlanReference
+    pending_change: None = None
+
+
+class ChangeHistory(BaseModel):
+    preview_id: str
+    candidate_id: str
+    base_version: PlanVersion
+    result_version: PlanVersion
+    status: Literal["applied", "cancelled", "invalidated"]
+    event: ChangeEvent
+    reason: str
+    decided_by: str
+    decided_at: str
+    previous_confirmation: ConfirmationProgress
+    changed_node_ids: list[str]
+
+
 class RoomSnapshot(BaseModel):
     room_id: str
     room_name: str
@@ -290,7 +420,8 @@ class RoomSnapshot(BaseModel):
     locked_plan: PlanReference | None = None
     active_plan: ActivePlan | None = None
     confirmation_progress: ConfirmationProgress | None = None
-    pending_change: None = None
+    pending_change: ChangePreview | None = None
+    change_history: list[ChangeHistory] = Field(default_factory=list)
 
 
 class ErrorDetail(BaseModel):
