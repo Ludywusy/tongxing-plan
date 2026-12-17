@@ -1,0 +1,218 @@
+{
+  "candidate_nodes": [
+    {
+      "candidate_id": "w2-93d032f1",
+      "depends_on": null,
+      "end": "2026-12-05T13:58:00+08:00",
+      "from_id": "campus-lzu-chengguan-west",
+      "kind": "transit",
+      "minutes": 28,
+      "node_id": "w2-93d032f1-n01",
+      "segment_id": "t03b",
+      "start": "2026-12-05T13:30:00+08:00",
+      "to_id": "poi-zhongshan",
+      "transport": "metro"
+    },
+    {
+      "candidate_id": "w2-93d032f1",
+      "depends_on": "w2-93d032f1-n01",
+      "end": "2026-12-05T14:23:00+08:00",
+      "indoor": false,
+      "kind": "activity",
+      "minutes": 25,
+      "node_id": "w2-93d032f1-n02",
+      "place_tag": "landmark",
+      "poi_id": "poi-zhongshan",
+      "start": "2026-12-05T13:58:00+08:00"
+    },
+    {
+      "candidate_id": "w2-93d032f1",
+      "depends_on": "w2-93d032f1-n02",
+      "end": "2026-12-05T14:53:00+08:00",
+      "from_id": "poi-zhongshan",
+      "kind": "transit",
+      "minutes": 30,
+      "node_id": "w2-93d032f1-n03",
+      "segment_id": "t03a",
+      "start": "2026-12-05T14:23:00+08:00",
+      "to_id": "campus-lzu-chengguan-west",
+      "transport": "metro"
+    },
+    {
+      "candidate_id": "w2-8a15b113",
+      "depends_on": null,
+      "end": "2026-12-05T14:01:00+08:00",
+      "from_id": "campus-lzu-chengguan-west",
+      "kind": "transit",
+      "minutes": 31,
+      "node_id": "w2-8a15b113-n01",
+      "segment_id": "t16b",
+      "start": "2026-12-05T13:30:00+08:00",
+      "to_id": "poi-xiaoxihu",
+      "transport": "metro"
+    },
+    {
+      "candidate_id": "w2-8a15b113",
+      "depends_on": "w2-8a15b113-n01",
+      "end": "2026-12-05T14:36:00+08:00",
+      "indoor": false,
+      "kind": "activity",
+      "minutes": 35,
+      "node_id": "w2-8a15b113-n02",
+      "place_tag": "park",
+      "poi_id": "poi-xiaoxihu",
+      "start": "2026-12-05T14:01:00+08:00"
+    },
+    {
+      "candidate_id": "w2-8a15b113",
+      "depends_on": "w2-8a15b113-n02",
+      "end": "2026-12-05T15:09:00+08:00",
+      "from_id": "poi-xiaoxihu",
+      "kind": "transit",
+      "minutes": 33,
+      "node_id": "w2-8a15b113-n03",
+      "segment_id": "t16a",
+      "start": "2026-12-05T14:36:00+08:00",
+      "to_id": "campus-lzu-chengguan-west",
+      "transport": "metro"
+    },
+    {
+      "candidate_id": "w2-6f5ed2b9",
+      "depends_on": null,
+      "end": "2026-12-05T13:48:00+08:00",
+      "from_id": "campus-lzu-chengguan-west",
+      "kind": "transit",
+      "minutes": 18,
+      "node_id": "w2-6f5ed2b9-n01",
+      "segment_id": "t04a",
+      "start": "2026-12-05T13:30:00+08:00",
+      "to_id": "poi-lanzhou-museum",
+      "transport": "metro"
+    },
+    {
+      "candidate_id": "w2-6f5ed2b9",
+      "depends_on": "w2-6f5ed2b9-n01",
+      "end": "2026-12-05T14:48:00+08:00",
+      "indoor": true,
+      "kind": "activity",
+      "minutes": 60,
+      "node_id": "w2-6f5ed2b9-n02",
+      "place_tag": "museum",
+      "poi_id": "poi-lanzhou-museum",
+      "start": "2026-12-05T13:48:00+08:00"
+    },
+    {
+      "candidate_id": "w2-6f5ed2b9",
+      "depends_on": "w2-6f5ed2b9-n02",
+      "end": "2026-12-05T15:08:00+08:00",
+      "from_id": "poi-lanzhou-museum",
+      "kind": "transit",
+      "minutes": 20,
+      "node_id": "w2-6f5ed2b9-n03",
+      "segment_id": "t04b",
+      "start": "2026-12-05T14:48:00+08:00",
+      "to_id": "campus-lzu-chengguan-west",
+      "transport": "metro"
+    }
+  ],
+  "data_version": "lzu-poi-1.0.0",
+  "note": "节点依赖按原路线顺序；路段有效窗取自演示数据，不是实测导航。",
+  "room_date": "2026-12-05",
+  "routes": [
+    {
+      "alternative_for": null,
+      "name": "黄河户外线",
+      "route_id": "r01",
+      "segment_ids": [
+        "t01a",
+        "t02a",
+        "t03a"
+      ]
+    },
+    {
+      "alternative_for": null,
+      "name": "市博与阅览",
+      "route_id": "r02",
+      "segment_ids": [
+        "t04a",
+        "t05a",
+        "t06a"
+      ]
+    },
+    {
+      "alternative_for": null,
+      "name": "省博与简牍",
+      "route_id": "r03",
+      "segment_ids": [
+        "t07a",
+        "t08a",
+        "t09a"
+      ]
+    },
+    {
+      "alternative_for": "r01",
+      "name": "下雨先阅览，再游中山桥",
+      "route_id": "r04",
+      "segment_ids": [
+        "t06b",
+        "t10a",
+        "t03a"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "end": "13:48",
+      "entry_id": "t04a",
+      "from_id": "campus-lzu-chengguan-west",
+      "kind": "transport",
+      "minutes": 18,
+      "segment_id": "t04a",
+      "start": "13:30",
+      "to_id": "poi-lanzhou-museum",
+      "transport": "metro"
+    },
+    {
+      "end": "14:48",
+      "entry_id": "poi-lanzhou-museum",
+      "kind": "visit",
+      "minutes": 60,
+      "opening_status": "simulated",
+      "poi_id": "poi-lanzhou-museum",
+      "start": "13:48"
+    },
+    {
+      "end": "15:08",
+      "entry_id": "t05a",
+      "from_id": "poi-lanzhou-museum",
+      "kind": "transport",
+      "minutes": 20,
+      "segment_id": "t05a",
+      "start": "14:48",
+      "to_id": "poi-library-east",
+      "transport": "bus"
+    },
+    {
+      "end": "15:53",
+      "entry_id": "poi-library-east",
+      "kind": "visit",
+      "minutes": 45,
+      "opening_status": "regular_reference",
+      "poi_id": "poi-library-east",
+      "start": "15:08"
+    },
+    {
+      "end": "16:21",
+      "entry_id": "t06a",
+      "from_id": "poi-library-east",
+      "kind": "transport",
+      "minutes": 28,
+      "segment_id": "t06a",
+      "start": "15:53",
+      "to_id": "campus-lzu-chengguan-west",
+      "transport": "walk"
+    }
+  ],
+  "timezone": "Asia/Shanghai",
+  "version": "node-route-map-1.0"
+}

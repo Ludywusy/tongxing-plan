@@ -1,0 +1,212 @@
+{
+  "detector_examples": [
+    {
+      "case_id": "D01",
+      "focus": "交通集合匹配",
+      "got_fields": [],
+      "got_rules": [],
+      "got_status": "feasible",
+      "want_fields": [],
+      "want_rules": [],
+      "want_status": "feasible"
+    },
+    {
+      "case_id": "D02",
+      "focus": "成员集合与分段冲突",
+      "got_fields": [
+        "c01-n01",
+        "c01-n01",
+        "c01-n01",
+        "c01-n01"
+      ],
+      "got_rules": [
+        "R-TRANS-01",
+        "R-TRANS-01",
+        "R-TRANS-01",
+        "R-TRANS-01"
+      ],
+      "got_status": "infeasible",
+      "want_fields": [
+        "c01-n01",
+        "c01-n01",
+        "c01-n01",
+        "c01-n01"
+      ],
+      "want_rules": [
+        "R-TRANS-01",
+        "R-TRANS-01",
+        "R-TRANS-01",
+        "R-TRANS-01"
+      ],
+      "want_status": "infeasible"
+    },
+    {
+      "case_id": "D03",
+      "focus": "别名投影两侧归一",
+      "got_fields": [],
+      "got_rules": [],
+      "got_status": "feasible",
+      "want_fields": [],
+      "want_rules": [],
+      "want_status": "feasible"
+    }
+  ],
+  "draft_examples": [
+    {
+      "case_id": "T01",
+      "focus": "明确交通列表",
+      "got_codes": [],
+      "got_dto": [
+        "metro",
+        "bus"
+      ],
+      "got_ready": true,
+      "raw_text": "坐地铁和公交都行",
+      "status": "resolved",
+      "value": [
+        "metro",
+        "bus"
+      ],
+      "want_codes": [],
+      "want_dto": [
+        "metro",
+        "bus"
+      ],
+      "want_ready": true
+    },
+    {
+      "case_id": "T02",
+      "focus": "泛泛同意",
+      "got_codes": [
+        "TRANSPORT_VAGUE"
+      ],
+      "got_dto": null,
+      "got_ready": false,
+      "raw_text": "都行",
+      "status": "ambiguous",
+      "value": null,
+      "want_codes": [
+        "TRANSPORT_VAGUE"
+      ],
+      "want_dto": null,
+      "want_ready": false
+    },
+    {
+      "case_id": "T03",
+      "focus": "泛泛同意变体",
+      "got_codes": [
+        "TRANSPORT_VAGUE"
+      ],
+      "got_dto": null,
+      "got_ready": false,
+      "raw_text": "随便，都可以",
+      "status": "ambiguous",
+      "value": [],
+      "want_codes": [
+        "TRANSPORT_VAGUE"
+      ],
+      "want_dto": null,
+      "want_ready": false
+    },
+    {
+      "case_id": "T04",
+      "focus": "无法映射的方式",
+      "got_codes": [
+        "TRANSPORT_UNKNOWN"
+      ],
+      "got_dto": null,
+      "got_ready": false,
+      "raw_text": "坐飞船",
+      "status": "resolved",
+      "value": [
+        "飞船"
+      ],
+      "want_codes": [
+        "TRANSPORT_UNKNOWN"
+      ],
+      "want_dto": null,
+      "want_ready": false
+    },
+    {
+      "case_id": "T05",
+      "focus": "空列表",
+      "got_codes": [
+        "FIELD_MISSING"
+      ],
+      "got_dto": null,
+      "got_ready": false,
+      "raw_text": null,
+      "status": "missing",
+      "value": [],
+      "want_codes": [
+        "FIELD_MISSING"
+      ],
+      "want_dto": null,
+      "want_ready": false
+    },
+    {
+      "case_id": "T06",
+      "focus": "bike 别名",
+      "got_codes": [],
+      "got_dto": [
+        "bicycle"
+      ],
+      "got_ready": true,
+      "raw_text": "骑车",
+      "status": "resolved",
+      "value": [
+        "bike"
+      ],
+      "want_codes": [],
+      "want_dto": [
+        "bicycle"
+      ],
+      "want_ready": true
+    },
+    {
+      "case_id": "T07",
+      "focus": "大小写敏感",
+      "got_codes": [
+        "TRANSPORT_UNKNOWN"
+      ],
+      "got_dto": null,
+      "got_ready": false,
+      "raw_text": "BICYCLE",
+      "status": "resolved",
+      "value": [
+        "BICYCLE"
+      ],
+      "want_codes": [
+        "TRANSPORT_UNKNOWN"
+      ],
+      "want_dto": null,
+      "want_ready": false
+    },
+    {
+      "case_id": "T08",
+      "focus": "别名与规范码混用",
+      "got_codes": [],
+      "got_dto": [
+        "bicycle",
+        "metro"
+      ],
+      "got_ready": true,
+      "raw_text": "骑车或地铁",
+      "status": "resolved",
+      "value": [
+        "bike",
+        "metro"
+      ],
+      "want_codes": [],
+      "want_dto": [
+        "bicycle",
+        "metro"
+      ],
+      "want_ready": true
+    }
+  ],
+  "field": "/fields/allowed_transport",
+  "note": "交通枚举、bike 别名投影与泛泛同意边界的构造反例。",
+  "room_date": "2026-12-05",
+  "version": "transport-counterexamples-1.0"
+}

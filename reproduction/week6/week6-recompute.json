@@ -1,0 +1,195 @@
+{
+  "budget_boundaries": [
+    {
+      "budget_violations": 0,
+      "cap": 2000,
+      "cost": 2000,
+      "expected": 0,
+      "status": "feasible"
+    },
+    {
+      "budget_violations": 4,
+      "cap": 1999,
+      "cost": 2000,
+      "expected": 4,
+      "status": "infeasible"
+    }
+  ],
+  "delays": [
+    {
+      "delay": 10,
+      "expected": "16:31",
+      "return_at": "16:31",
+      "within_window": true
+    },
+    {
+      "delay": 39,
+      "expected": "17:00",
+      "return_at": "17:00",
+      "within_window": true
+    },
+    {
+      "delay": 40,
+      "expected": "17:01",
+      "return_at": "17:01",
+      "within_window": false
+    }
+  ],
+  "expectations": [
+    {
+      "case_id": "cases-vs-snapshot",
+      "return_at": "2026-12-05T16:12:00+08:00",
+      "segment_ids": [
+        "t06b",
+        "t10a",
+        "t03a"
+      ],
+      "snapshot_team_cost": 4000,
+      "team_cost": 4000,
+      "wait_minutes": 7
+    }
+  ],
+  "forward_segments": [
+    {
+      "after_removing_t10a": [],
+      "backward": [
+        "t10b"
+      ],
+      "forward": [
+        "t10a"
+      ],
+      "pair": [
+        "poi-library-east",
+        "poi-zhongshan"
+      ]
+    }
+  ],
+  "hits": [
+    {
+      "affected": [
+        "w2-3730d66a-n02"
+      ],
+      "case_id": "E01",
+      "label": "雨窗与户外活动正时长交集",
+      "reason": "w2-3730d66a-n02 是与模拟降雨时间窗重叠的户外活动。没有可覆盖受影响节点的固定室内替代，请人工调整。",
+      "unchanged": [
+        "w2-3730d66a-n01",
+        "w2-3730d66a-n03",
+        "w2-3730d66a-n04",
+        "w2-3730d66a-n05"
+      ]
+    },
+    {
+      "affected": [],
+      "case_id": "E02",
+      "label": "雨窗与活动仅端点相接",
+      "reason": "雨窗未与任何户外活动重叠，当前行程不变。",
+      "unchanged": [
+        "w2-3730d66a-n01",
+        "w2-3730d66a-n02",
+        "w2-3730d66a-n03",
+        "w2-3730d66a-n04",
+        "w2-3730d66a-n05"
+      ]
+    }
+  ],
+  "note": "复算使用本地数据包与本地算法，快照仅作核对输入。",
+  "rechecks": [
+    {
+      "expected": "feasible",
+      "label": "E01 复检",
+      "missing": 0,
+      "rules": [],
+      "status": "feasible"
+    },
+    {
+      "expected": "infeasible",
+      "label": "E05 越界",
+      "missing": 0,
+      "rules": [
+        "R-TIME-01"
+      ],
+      "status": "infeasible"
+    }
+  ],
+  "room_date": "2026-12-05",
+  "segment_chain": [
+    {
+      "fare": 0,
+      "from_id": "campus-lzu-chengguan-west",
+      "minutes": 27,
+      "mode": "walk",
+      "segment_id": "t06b",
+      "to_id": "poi-library-east"
+    },
+    {
+      "fare": 200,
+      "from_id": "poi-library-east",
+      "minutes": 28,
+      "mode": "bus",
+      "segment_id": "t10a",
+      "to_id": "poi-zhongshan"
+    },
+    {
+      "fare": 300,
+      "from_id": "poi-zhongshan",
+      "minutes": 30,
+      "mode": "metro",
+      "segment_id": "t03a",
+      "to_id": "campus-lzu-chengguan-west"
+    }
+  ],
+  "three_states": [
+    {
+      "cost_state": "fact",
+      "kind": "transit",
+      "minutes": 27,
+      "opening_state": "unknown",
+      "segment_id": "t06b",
+      "time_state": "unknown"
+    },
+    {
+      "cost_state": "fact",
+      "kind": "activity",
+      "minutes": 45,
+      "opening_state": "simulated",
+      "segment_id": null,
+      "time_state": "unknown"
+    },
+    {
+      "cost_state": "unknown",
+      "kind": "transit",
+      "minutes": 28,
+      "opening_state": "unknown",
+      "segment_id": "t10a",
+      "time_state": "unknown"
+    },
+    {
+      "cost_state": "fact",
+      "kind": "wait",
+      "minutes": 7,
+      "opening_state": "unknown",
+      "segment_id": null,
+      "time_state": "unknown"
+    },
+    {
+      "cost_state": "unknown",
+      "kind": "activity",
+      "minutes": 25,
+      "opening_state": "simulated",
+      "segment_id": null,
+      "time_state": "unknown"
+    },
+    {
+      "cost_state": "unknown",
+      "kind": "transit",
+      "minutes": 30,
+      "opening_state": "unknown",
+      "segment_id": "t03a",
+      "time_state": "unknown"
+    }
+  ],
+  "version": "week6-recompute-1.0",
+  "window_end": "2026-12-05T17:00:00+08:00",
+  "window_start": "2026-12-05T13:30:00+08:00"
+}

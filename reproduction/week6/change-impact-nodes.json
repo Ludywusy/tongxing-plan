@@ -1,0 +1,307 @@
+{
+  "bridge": {
+    "allocated": {
+      "m01": 601,
+      "m02": 600,
+      "m03": 600,
+      "m04": 600
+    },
+    "conserved": true,
+    "issues": 0,
+    "opening_facts": [
+      null,
+      "simulated",
+      null,
+      "simulated",
+      null
+    ],
+    "r02_segments": [
+      "t04a",
+      "t05a",
+      "t06a"
+    ],
+    "room_date": "2026-12-05",
+    "status": "feasible",
+    "timeline": [
+      "t04a",
+      "poi-lanzhou-museum",
+      "t05a",
+      "poi-library-east",
+      "t06a"
+    ]
+  },
+  "cases": [
+    {
+      "affected": [
+        "c02-n02"
+      ],
+      "case_id": "C01",
+      "error": null,
+      "label": "室内替代通过整程复检",
+      "node_ids": [
+        "c02-n01",
+        "c02-n02-r1",
+        "c02-n03",
+        "c02-n04"
+      ],
+      "reason": "c02-n02 是与模拟降雨时间窗重叠的户外活动。室内替代已通过整程硬约束复检。",
+      "rules": [],
+      "status": "feasible",
+      "unchanged": [
+        "c02-n01",
+        "c02-n03",
+        "c02-n04"
+      ],
+      "variant": "base"
+    },
+    {
+      "affected": [],
+      "case_id": "C02",
+      "error": null,
+      "label": "雨窗不与户外活动重叠",
+      "node_ids": [],
+      "reason": "雨窗未与任何户外活动重叠，当前行程不变。",
+      "rules": [],
+      "status": null,
+      "unchanged": [
+        "c02-n01",
+        "c02-n02",
+        "c02-n03",
+        "c02-n04"
+      ],
+      "variant": "no_overlap"
+    },
+    {
+      "affected": [
+        "c02-n02",
+        "c02-n03"
+      ],
+      "case_id": "C03",
+      "error": null,
+      "label": "两个户外活动命中",
+      "node_ids": [],
+      "reason": "c02-n02, c02-n03 是与模拟降雨时间窗重叠的户外活动。没有可覆盖受影响节点的固定室内替代，请人工调整。",
+      "rules": [],
+      "status": null,
+      "unchanged": [
+        "c02-n01",
+        "c02-n04"
+      ],
+      "variant": "two_outdoor"
+    },
+    {
+      "affected": [
+        "c02-n02"
+      ],
+      "case_id": "C04",
+      "error": null,
+      "label": "缺少替代",
+      "node_ids": [],
+      "reason": "c02-n02 是与模拟降雨时间窗重叠的户外活动。没有可覆盖受影响节点的固定室内替代，请人工调整。",
+      "rules": [],
+      "status": null,
+      "unchanged": [
+        "c02-n01",
+        "c02-n03",
+        "c02-n04"
+      ],
+      "variant": "no_replacement"
+    },
+    {
+      "affected": [
+        "c02-n02"
+      ],
+      "case_id": "C05",
+      "error": null,
+      "label": "替代不是室内",
+      "node_ids": [],
+      "reason": "c02-n02 是与模拟降雨时间窗重叠的户外活动。替代必须是具有独立 ID 的室内活动，请人工调整。",
+      "rules": [],
+      "status": null,
+      "unchanged": [
+        "c02-n01",
+        "c02-n03",
+        "c02-n04"
+      ],
+      "variant": "not_indoor"
+    },
+    {
+      "affected": [
+        "c02-n02"
+      ],
+      "case_id": "C06",
+      "error": null,
+      "label": "替代 ID 重复",
+      "node_ids": [],
+      "reason": "c02-n02 是与模拟降雨时间窗重叠的户外活动。替代必须是具有独立 ID 的室内活动，请人工调整。",
+      "rules": [],
+      "status": null,
+      "unchanged": [
+        "c02-n01",
+        "c02-n03",
+        "c02-n04"
+      ],
+      "variant": "duplicate_id"
+    },
+    {
+      "affected": [
+        "c02-n02"
+      ],
+      "case_id": "C07",
+      "error": null,
+      "label": "替代费用超预算",
+      "node_ids": [],
+      "reason": "c02-n02 是与模拟降雨时间窗重叠的户外活动。替代未通过整程硬约束复检，请人工调整。",
+      "rules": [
+        "R-BUD-01",
+        "R-BUD-01",
+        "R-BUD-01",
+        "R-BUD-01"
+      ],
+      "status": "infeasible",
+      "unchanged": [
+        "c02-n01",
+        "c02-n03",
+        "c02-n04"
+      ],
+      "variant": "over_budget"
+    },
+    {
+      "affected": [
+        "c02-n02"
+      ],
+      "case_id": "C08",
+      "error": null,
+      "label": "替代与其他节点冲突",
+      "node_ids": [],
+      "reason": "c02-n02 是与模拟降雨时间窗重叠的户外活动。替代与其他节点时间冲突，请人工调整。",
+      "rules": [],
+      "status": null,
+      "unchanged": [
+        "c02-n01",
+        "c02-n03",
+        "c02-n04"
+      ],
+      "variant": "time_conflict"
+    },
+    {
+      "affected": [
+        "c02-n02"
+      ],
+      "case_id": "C09",
+      "error": null,
+      "label": "替代时间格式不合法",
+      "node_ids": [],
+      "reason": "c02-n02 是与模拟降雨时间窗重叠的户外活动。替代节点的时间格式或顺序不合法，请人工调整。",
+      "rules": [],
+      "status": null,
+      "unchanged": [
+        "c02-n01",
+        "c02-n03",
+        "c02-n04"
+      ],
+      "variant": "bad_time"
+    },
+    {
+      "affected": [],
+      "case_id": "C10",
+      "error": "This demo requires a simulated rain event with an ID and a source.",
+      "label": "来源不是模拟",
+      "node_ids": [],
+      "reason": "",
+      "rules": [],
+      "status": null,
+      "unchanged": [],
+      "variant": "source_observed"
+    },
+    {
+      "affected": [],
+      "case_id": "C11",
+      "error": "This demo requires a simulated rain event with an ID and a source.",
+      "label": "事件类型不是降雨",
+      "node_ids": [],
+      "reason": "",
+      "rules": [],
+      "status": null,
+      "unchanged": [],
+      "variant": "type_snow"
+    }
+  ],
+  "demo_date": "2026-11-21",
+  "nodes": [
+    {
+      "cost_state": "simulated",
+      "depends_on": null,
+      "end": "14:00",
+      "in_valid_window": false,
+      "indoor": null,
+      "kind": "transport",
+      "minutes": 30,
+      "node_id": "c02-n01",
+      "opening_state": null,
+      "place_tag": null,
+      "start": "13:30",
+      "time_state": "simulated",
+      "transport": "metro",
+      "valid_from": "2026-12-05T13:30:00+08:00",
+      "valid_until": "2026-12-05T17:00:00+08:00"
+    },
+    {
+      "cost_state": "fact",
+      "depends_on": "c02-n01",
+      "end": "15:00",
+      "in_valid_window": false,
+      "indoor": true,
+      "kind": "visit",
+      "minutes": 60,
+      "node_id": "c02-n02-r1",
+      "opening_state": "simulated",
+      "place_tag": "gallery_indoor",
+      "start": "14:00",
+      "time_state": "simulated",
+      "transport": null,
+      "valid_from": "2026-12-05T13:30:00+08:00",
+      "valid_until": "2026-12-05T17:00:00+08:00"
+    },
+    {
+      "cost_state": "fact",
+      "depends_on": "c02-n02-r1",
+      "end": "16:30",
+      "in_valid_window": false,
+      "indoor": true,
+      "kind": "visit",
+      "minutes": 90,
+      "node_id": "c02-n03",
+      "opening_state": "simulated",
+      "place_tag": "gallery",
+      "start": "15:00",
+      "time_state": "simulated",
+      "transport": null,
+      "valid_from": "2026-12-05T13:30:00+08:00",
+      "valid_until": "2026-12-05T17:00:00+08:00"
+    },
+    {
+      "cost_state": "simulated",
+      "depends_on": "c02-n03",
+      "end": "17:00",
+      "in_valid_window": false,
+      "indoor": null,
+      "kind": "transport",
+      "minutes": 30,
+      "node_id": "c02-n04",
+      "opening_state": null,
+      "place_tag": null,
+      "start": "16:30",
+      "time_state": "simulated",
+      "transport": "metro",
+      "valid_from": "2026-12-05T13:30:00+08:00",
+      "valid_until": "2026-12-05T17:00:00+08:00"
+    }
+  ],
+  "note": "变更来源为模拟降雨；节点时间与营业按模拟标注，实测值缺失标为未知。",
+  "valid_date": "2026-12-05",
+  "valid_from": "2026-12-05T13:30:00+08:00",
+  "valid_until": "2026-12-05T17:00:00+08:00",
+  "version": "change-impact-nodes-1.0",
+  "window_rule": "数据包有效窗只覆盖 2026-12-05；降雨演示夹具日期是 2026-11-21，不落在该有效窗内，节点时间和营业状态按模拟处理，实测值缺失标为未知；局部重排接分段复算时须换到同一有效窗下的路段与营业状态。"
+}
