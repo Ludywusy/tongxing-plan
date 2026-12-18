@@ -27,7 +27,7 @@
 | 节点与路段映射 | `reproduction/week6/node-route-map.json` | 完成，回归失败项 0 |
 | 接 `core/change_impact.py` | `reproduction/week6/check_change_impact.py`、`reproduction/week6/change-impact-nodes.json` | 完成，回归失败项 0 |
 
-三套候选的 6 个交通段各唯一命中一个路段 ID，3 个活动节点各命中一个 `poi_id`。映射依据是按 `from_id`、`to_id`、`mode`、分钟数四项在 34 段里唯一命中，地点按中文名反查 `data/poi.json`。
+三套候选的 6 个交通段各唯一命中一个路段 ID，3 个活动节点各命中一个 `poi_id`。用快照中的 `from_id`、`to_id`、交通方式和分钟数在 34 段里唯一匹配，活动取 `place_id`。再用 `data/poi.json` 核对显示名，ID 缺失或不一致时复验失败。
 
 | 候选 | 去程段 | 活动地点 | 返程段 |
 | --- | --- | --- | --- |
@@ -152,14 +152,18 @@ C07 的整程复检给出 4 条 `R-BUD-01`，逐人费用 20000 分超过四人�
 ## 10. 复跑命令
 
 ```
-python -B reproduction/week6/check_change_impact.py
-python -B reproduction/week6/build_node_route_map.py
-python -B reproduction/week6/check_transport_counterexamples.py
 python -B reproduction/week6/export_week4_candidates.py
-python -B algorithm/check_route_recheck.py
+python -B reproduction/week6/build_node_route_map.py
+python -B reproduction/week6/check_change_impact.py
+python -B reproduction/week6/check_transport_counterexamples.py
+python -B reproduction/week6/check_week6_recompute.py
+python -B -m algorithm.check_route_recheck
+python -B -m unittest discover -s tests -p "test_week6_reproduction.py"
 ```
 
-四份复现脚本只写 `reproduction/week6/` 下的生成文件，不改正式目录；`algorithm/check_route_recheck.py` 走已上传的分段复算回归。
+从仓库根目录按上方顺序复跑，前五条会重新生成 `reproduction/week6/` 内的五份 JSON。先导出候选，再生成映射和依赖映射的变更结果。最后两条检查路线和生成物的一致性。若需保留手工改动，请在临时副本中运行。
+
+前四份覆盖历史固定输入。第五份 `week6-recompute.json` 使用 12 月 5 日的执行版样例，复核雨情、路段顺序、预算阈值及延误时窗。闭馆替换及真实 HTTP 请求的延误处理另由 `python -B -m scripts.verify_week6_http` 演练。该演练使用合成身份和离线路线，真机结果单列。
 
 ## 11. 未覆盖与交接
 

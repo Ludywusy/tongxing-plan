@@ -97,8 +97,11 @@ def build_candidate_maps(names: dict[str, str],
             }
             if node["kind"] == "transit":
                 from_name, to_name = split_label(node["display_name"])
-                row["from_id"] = names.get(from_name)
-                row["to_id"] = names.get(to_name)
+                row["from_id"] = node.get("from_id")
+                row["to_id"] = node.get("to_id")
+                if (not row["from_id"] or not row["to_id"]
+                        or (row["from_id"], row["to_id"]) != (names.get(from_name), names.get(to_name))):
+                    failures.append(node["node_id"] + " 起终点 ID 缺失或与显示名不符")
                 row["transport"] = node["transport"]
                 row["segment_id"] = match_segment(
                     row["from_id"], row["to_id"], node["transport"],
@@ -106,11 +109,11 @@ def build_candidate_maps(names: dict[str, str],
                 if row["segment_id"] is None:
                     failures.append(node["node_id"] + " 路段未唯一命中")
             else:
-                row["poi_id"] = names.get(node["display_name"])
+                row["poi_id"] = node.get("place_id")
                 row["place_tag"] = node.get("place_tag")
                 row["indoor"] = node.get("indoor")
-                if row["poi_id"] is None:
-                    failures.append(node["node_id"] + " 地点未命中")
+                if not row["poi_id"] or row["poi_id"] != names.get(node["display_name"]):
+                    failures.append(node["node_id"] + " 地点 ID 缺失或与显示名不符")
             rows.append(row)
             previous = node["node_id"]
     return rows, failures
@@ -200,7 +203,7 @@ def main() -> int:
         "note": "节点依赖按原路线顺序；路段有效窗取自演示数据，不是实测导航。",
     }
     text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
-    (ROOT / OUTPUT_FILE).write_text(text + "\n", encoding="utf-8")
+    (ROOT / OUTPUT_FILE).write_text(text + "\n", encoding="utf-8", newline="\n")
     print("映射表:", OUTPUT_FILE)
     return 0
 

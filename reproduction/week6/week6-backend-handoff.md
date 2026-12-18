@@ -2,11 +2,11 @@
 
 A 侧基于 `f063d10` 开发。后端已通过四身份 HTTP 和单台 Android 35 模拟器复验。**四台 Android 真机进度为 0/4**，尚缺对应 APK、设备和联调时段。模拟交通、开馆、预留费用与天气只用于排练。
 
-[接口契约第 3 节](api-contract.md#3-第六周行程变更) · [输入及预期](../fixtures/week6-change-cases.json) · [三类响应和快照节选](../fixtures/week6-change-previews.json) · [HTTP 摘要](../reports/week6-backend-http.json) · [Android 摘要](../reports/week6-backend-android.json)
+[接口契约第 3 节](../../docs/api-contract.md#3-第六周行程变更) · [输入及预期](../../fixtures/week6-change-cases.json) · [三类响应和快照节选](../../fixtures/week6-change-previews.json) · [HTTP 摘要](../../reports/week6-backend-http.json) · [Android 摘要](../../reports/week6-backend-android.json)
 
 ## C 先接同一房间
 
-1. 按[服务运行说明](week2-backend-run.md)用独立的 `TONGXING_ROOM_DB` 启动。先让一台手机验证建房、读回和断线刷新。登记实际后端提交、APK 源码提交、版本、SHA-256、设备和时段。四台设备各保留自己的凭证。重启服务时保留原库。地址、邀请码、成员凭证及原始记录留在受限渠道。
+1. 按[服务运行说明](../../docs/week2-backend-run.md)用独立的 `TONGXING_ROOM_DB` 启动。先让一台手机验证建房、读回和断线刷新。登记实际后端提交、APK 源码提交、版本、SHA-256、设备和时段。四台设备各保留自己的凭证。重启服务时保留原库。地址、邀请码、成员凭证及原始记录留在受限渠道。
 2. 使用北京时间 2026-12-05 的合成表单。按输入文件的 `demo` 顺序给四人设置兴趣，第一轮甲先填 300 分。水车线超出 1700 分。发起人返回收集，甲本人改为 8000 分。读取最新修订号重发，按 ID 找到水车线 `w2-3730d66a`，四人投票、选定、确认同版并由发起人调用 `/start`。
 3. 以 `active_plan.version` 填 `base_version`，用 `feasible.request` 调 `/changes/preview`。四台刷新后对照样例里的 `before.active_plan` 与 `feasible.body.preview.replacement`。原版仍控制地图和导出。仅在 `can_apply=true` 且当前成员为发起人时开放批准。
 4. 用返回的编号和版本先调 `/changes/cancel`，再重放同一份 `/changes/apply`，应收到 409 `PREVIEW_INACTIVE`。重新预览换新编号。普通成员批准应为 403，随后发起人批准一次。重复批准应为 409 `STALE_PLAN_VERSION`。响应不全或超时时只读刷新，核对当前版本、未决建议与历史再决定下一步。
@@ -23,13 +23,13 @@ A 侧基于 `f063d10` 开发。后端已通过四身份 HTTP 和单台 Android 3
 | E04/E05 t05a 延误 | 用 `delay` 表单另选 `w2-66b4c876`。原定 16:21，增加 10、39 分钟分别为 16:31、17:00。增加 40 分钟会到 17:01，拒绝应用 | 前两段不动，营业窗和回程限制分别核对 |
 | E06 缺正向路段 | 测试移除 t10a，保留 t10b，拒绝反向替用。缺少费用、超过最迟入场、触犯禁忌也分别拒绝 | 确认缺项时原版不变，区分模拟预留与未知真实票价 |
 
-供 B 对接的计算入口为 [preview_change](../backend/change_planner.py)。只读执行快照与同版数据，不写数据库。沿用 `analyze_rain` 的正时长判定和 `detect_resolved` 的四人整程复检。当前实现覆盖**单个直接命中**的邻接地点替代和交通顺延。多个直接命中、已经开始且需改写的路段、无可靠替代等情形退回人工处理。全量重排对照和独立算法评测由 B 另验。
+供 B 对接的计算入口为 [preview_change](../../backend/change_planner.py)。只读执行快照与同版数据，不写数据库。沿用 `analyze_rain` 的正时长判定和 `detect_resolved` 的四人整程复检。当前实现覆盖**单个直接命中**的邻接地点替代和交通顺延。多个直接命中、已经开始且需改写的路段、无可靠替代等情形退回人工处理。全量重排对照和独立算法评测由 B 另验。
 
 A 在事务内核对身份、版本、预览编号、原批次输入和整份复算结果。原版四人确认和首次开始事件不动，批准后新增一版并记录操作者、时间、事件和前后引用。若数据依据变化，批准返回 409，原执行版不动，历史记为 `invalidated`。同一房间同时只保留一份待批建议。
 
 ## 复跑
 
-在仓库根目录，使用装好 [后端依赖](../backend/requirements.txt) 的 Python 3.13 环境。以下命令使用临时数据库，无需模型密钥。
+在仓库根目录，使用装好 [后端依赖](../../backend/requirements.txt) 的 Python 3.13 环境。以下命令使用临时数据库，无需模型密钥。
 
 ```powershell
 python -B -X utf8 -m unittest discover -s tests -p "test_*.py"
