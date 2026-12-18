@@ -349,7 +349,7 @@ def main() -> int:
         "note": "变更来源为模拟降雨；节点时间与营业按模拟标注，实测值缺失标为未知。",
     }
     text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
-    (ROOT / OUT).write_text(text + "\n", encoding="utf-8")
+    (ROOT / OUT).write_text(text + "\n", encoding="utf-8", newline="\n")
     print("已写", OUT)
     return 0
 

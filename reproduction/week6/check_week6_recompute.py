@@ -421,7 +421,7 @@ def main() -> int:
         "note": "复算使用本地数据包与本地算法，快照仅作核对输入。",
     }
     text = json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2)
-    (ROOT / OUT).write_text(text + "\n", encoding="utf-8")
+    (ROOT / OUT).write_text(text + "\n", encoding="utf-8", newline="\n")
     print("已写", OUT)
     return 0
 
