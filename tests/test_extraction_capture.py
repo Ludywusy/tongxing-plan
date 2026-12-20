@@ -71,6 +71,21 @@ class CaptureTests(IsolatedAsyncioTestCase):
         self.assertEqual(pair[0]["fields"]["taboo_tags"], ["<unknown>"])
         self.assertNotIn("sensitive", json.dumps(pair))
 
+    async def test_transport_evidence_changes_only_service_projection(self):
+        for suffix, keep in (("，没有禁忌", True), ("，但不能打车，没有禁忌", False)):
+            with self.subTest(keep=keep):
+                raw = deepcopy(self.samples["C01"]["draft"])
+                phrase = "步行与打车这2种均可"
+                raw["fields"]["allowed_transport"].update(raw_text=phrase, value=["walk", "taxi"])
+                self.upstream.extract.return_value = raw
+                self.upstream.extract.reset_mock()
+                before, after = await measure(self.upstream, {"id":"new", "text":phrase + suffix}, self.context)
+                self.upstream.extract.assert_awaited_once()
+                self.assertEqual(before["fields"]["allowed_transport"], ["walk", "taxi"])
+                self.assertEqual(after["fields"]["allowed_transport"], ["walk", "taxi"] if keep else None)
+                self.assertEqual(after["follow_ups"], [] if keep else ["allowed_transport"])
+                self.assertNotIn(phrase, json.dumps([before, after], ensure_ascii=False))
+
     async def test_failure_has_no_projected_values(self):
         for cause, result in (("timeout", "timeout"), ("rate_limited", "upstream_error"),
                               ("invalid_output", "invalid_response")):
