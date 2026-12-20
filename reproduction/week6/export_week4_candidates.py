@@ -77,7 +77,7 @@ def main() -> int:
             print("校验失败:", item)
         return 1
     text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
-    (ROOT / OUTPUT).write_text(text + "\n", encoding="utf-8")
+    (ROOT / OUTPUT).write_text(text + "\n", encoding="utf-8", newline="\n")
     print("快照:", OUTPUT)
     print("批次:", payload["candidate_batch_id"])
     print("服务:", payload["service_fingerprint"])

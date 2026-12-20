@@ -16,6 +16,7 @@
         {
           "display_name": "兰州大学城关校区西区正门 → 中山桥",
           "end": "2026-12-05T13:58:00+08:00",
+          "from_id": "campus-lzu-chengguan-west",
           "kind": "transit",
           "node_id": "w2-93d032f1-n01",
           "source": {
@@ -26,6 +27,7 @@
             "type": "simulated"
           },
           "start": "2026-12-05T13:30:00+08:00",
+          "to_id": "poi-zhongshan",
           "transport": "metro"
         },
         {
@@ -34,6 +36,7 @@
           "indoor": false,
           "kind": "activity",
           "node_id": "w2-93d032f1-n02",
+          "place_id": "poi-zhongshan",
           "place_tag": "landmark",
           "source": {
             "is_mock": true,
@@ -47,6 +50,7 @@
         {
           "display_name": "中山桥 → 兰州大学城关校区西区正门",
           "end": "2026-12-05T14:53:00+08:00",
+          "from_id": "poi-zhongshan",
           "kind": "transit",
           "node_id": "w2-93d032f1-n03",
           "source": {
@@ -57,6 +61,7 @@
             "type": "simulated"
           },
           "start": "2026-12-05T14:23:00+08:00",
+          "to_id": "campus-lzu-chengguan-west",
           "transport": "metro"
         }
       ],
@@ -126,6 +131,7 @@
         {
           "display_name": "兰州大学城关校区西区正门 → 小西湖公园",
           "end": "2026-12-05T14:01:00+08:00",
+          "from_id": "campus-lzu-chengguan-west",
           "kind": "transit",
           "node_id": "w2-8a15b113-n01",
           "source": {
@@ -136,6 +142,7 @@
             "type": "simulated"
           },
           "start": "2026-12-05T13:30:00+08:00",
+          "to_id": "poi-xiaoxihu",
           "transport": "metro"
         },
         {
@@ -144,6 +151,7 @@
           "indoor": false,
           "kind": "activity",
           "node_id": "w2-8a15b113-n02",
+          "place_id": "poi-xiaoxihu",
           "place_tag": "park",
           "source": {
             "is_mock": true,
@@ -157,6 +165,7 @@
         {
           "display_name": "小西湖公园 → 兰州大学城关校区西区正门",
           "end": "2026-12-05T15:09:00+08:00",
+          "from_id": "poi-xiaoxihu",
           "kind": "transit",
           "node_id": "w2-8a15b113-n03",
           "source": {
@@ -167,6 +176,7 @@
             "type": "simulated"
           },
           "start": "2026-12-05T14:36:00+08:00",
+          "to_id": "campus-lzu-chengguan-west",
           "transport": "metro"
         }
       ],
@@ -236,6 +246,7 @@
         {
           "display_name": "兰州大学城关校区西区正门 → 兰州市博物馆",
           "end": "2026-12-05T13:48:00+08:00",
+          "from_id": "campus-lzu-chengguan-west",
           "kind": "transit",
           "node_id": "w2-6f5ed2b9-n01",
           "source": {
@@ -246,6 +257,7 @@
             "type": "simulated"
           },
           "start": "2026-12-05T13:30:00+08:00",
+          "to_id": "poi-lanzhou-museum",
           "transport": "metro"
         },
         {
@@ -254,6 +266,7 @@
           "indoor": true,
           "kind": "activity",
           "node_id": "w2-6f5ed2b9-n02",
+          "place_id": "poi-lanzhou-museum",
           "place_tag": "museum",
           "source": {
             "is_mock": true,
@@ -267,6 +280,7 @@
         {
           "display_name": "兰州市博物馆 → 兰州大学城关校区西区正门",
           "end": "2026-12-05T15:08:00+08:00",
+          "from_id": "poi-lanzhou-museum",
           "kind": "transit",
           "node_id": "w2-6f5ed2b9-n03",
           "source": {
@@ -277,6 +291,7 @@
             "type": "simulated"
           },
           "start": "2026-12-05T14:48:00+08:00",
+          "to_id": "campus-lzu-chengguan-west",
           "transport": "metro"
         }
       ],

@@ -180,7 +180,7 @@ def main() -> int:
         "note": "交通枚举、bike 别名投影与泛泛同意边界的构造反例。",
     }
     text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
-    (ROOT / OUTPUT_FILE).write_text(text + "\n", encoding="utf-8")
+    (ROOT / OUTPUT_FILE).write_text(text + "\n", encoding="utf-8", newline="\n")
     print("反例集:", OUTPUT_FILE)
     return 0
 
