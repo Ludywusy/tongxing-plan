@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from copy import deepcopy
 from pathlib import Path
 from time import monotonic
@@ -12,7 +13,9 @@ from pydantic import ValidationError
 from referencing import Registry, Resource
 from starlette.concurrency import run_in_threadpool
 
-from algorithm.draft_validator import normalized_value, validate_draft
+from algorithm.draft_validator import (
+    TRANSPORT_LIST_END, TRANSPORT_NAMES, explicit_transport_list, normalized_value, validate_draft,
+)
 from backend.extraction_provider import PROMPT_VERSION, ExtractionFailure, ExtractionProvider
 from backend.models import PreferencesRequest
 from backend.storage import RoomStore, StorageError
@@ -28,6 +31,54 @@ RESPONSE = Draft202012Validator(
 )
 
 
+# 这里的口语只用于核对原文。不会给用户添加交通选项，也不扩展可提交的代码表。
+_MODE_WORDS = {**TRANSPORT_NAMES, "骑车": "bicycle", "单车": "bicycle",
+               "走路": "walk", "出租车": "taxi", "公共汽车": "bus"}
+
+
+def _mode_pattern(word: str) -> str:
+    if word.isascii():
+        return rf"(?<![a-zA-Z0-9_]){re.escape(word)}(?![a-zA-Z0-9_])"
+    return r"步行(?!街)" if word == "步行" else re.escape(word)
+
+
+_MODE_PATTERN = re.compile("|".join(map(_mode_pattern, _MODE_WORDS)))
+_LIST_END = re.compile(TRANSPORT_LIST_END)
+_NEGATED = re.compile(
+    r"不(?:太)?(?:能|可|会|喜欢|愿|想|要|接受|行|考虑|允许|选|坐|乘|骑|搭|走|打车|步行|支持|方便|适合)"
+    r"|别(?:坐|乘|骑|搭|走|打车|步行)|拒绝|排除|除了|除外|以外|禁止|无法|避免"
+)
+
+
+def _mentioned_modes(fragment: str) -> set[str]:
+    return {_MODE_WORDS[m.group()] for m in _MODE_PATTERN.finditer(fragment)}
+
+
+def _transport_supported(field: dict, text: str) -> bool:
+    evidence = field.get("raw_text")
+    modes = set(normalized_value("allowed_transport", field["value"] or []))
+    if not evidence or not modes or _mentioned_modes(evidence) != modes:
+        return False
+    # 片段的边界不能把 business 中的 bus 或步行街中的步行变成独立选项。
+    if not modes.issubset(_mentioned_modes(text)):
+        return False
+    # 若模型恰好截掉“这三种均可”等限定，仍按原文核对数量和分隔符。
+    for match in re.finditer(re.escape(evidence), text):
+        tail = _LIST_END.match(text, match.end())
+        if tail and not explicit_transport_list(evidence + tail.group(), modes):
+            return False
+    # 模型可能只截取肯定的半句。核对本人原文中涉及这些方式的其他分句，
+    # 不把其他字段的否定（例如“不去画廊”）当作交通限制。
+    for clause in re.split(r"[，,。；;！？!?\n]|但是?|不过|然而|可是", text):
+        mentioned = _mentioned_modes(clause)
+        if _NEGATED.search(clause) and modes.intersection(mentioned):
+            return False
+        if (mentioned and mentioned != modes and clause not in evidence
+                and re.search(r"只(?:接受|考虑|选|坐)", clause)):
+            return False
+    return True
+
+
 def checked_fields(raw: dict, text: str, trip_date: str) -> dict:
     if not DRAFT.is_valid(raw):
         raise ExtractionFailure("invalid_output")
@@ -36,6 +87,12 @@ def checked_fields(raw: dict, text: str, trip_date: str) -> dict:
         evidence = item.get("raw_text")
         if not evidence or evidence not in text:
             item["raw_text"] = None
+
+    transport = fields["allowed_transport"]
+    if not (transport.get("raw_text") or "").strip():
+        transport["raw_text"] = None
+    if transport["state"] == "resolved" and not _transport_supported(transport, text):
+        transport["state"] = "ambiguous"
 
     # 空禁忌只接受原文有依据的明确回答，未提及不能默认为无限制。
     taboo = fields["taboo_tags"]

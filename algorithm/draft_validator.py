@@ -20,6 +20,8 @@ KNOWN_TAGS = frozenset(
 INTEREST_TAGS = KNOWN_TAGS | {"photo", "exhibition", "craft"}
 TIME_RELATIVE = ("昨天", "今天", "明天", "前天", "后天", "上周", "这周", "下周")
 VAGUE_CHOICE = ("都行", "随便", "均可", "都可以", "任意")
+TRANSPORT_LIST_END = r"[，,]?(?:这([一两二三四五六七八九十0-9]+)种)?(?:都可以|都行|均可)"
+TRANSPORT_COUNTS = {"两": "2", "二": "2", "三": "3", "四": "4", "五": "5"}
 TRANSPORT_NAMES = {
     **{code: code for code in CANONICAL},
     **{label: code for code, label in LABELS_ZH.items()},
@@ -134,14 +136,14 @@ def explicit_transport_list(raw, value):
     if len(value) < 2:
         return False
     # 不从任意长句中截取子串，避免忽略否定、例外或另一个未识别的方式。
-    phrase = raw.strip().rstrip("。！!").strip()
+    phrase = raw.strip().rstrip("。！!，,").strip()
     match = re.fullmatch(
-        r"(?:我)?(?:只接受|只考虑|只选|接受|可选|可坐|坐)?"
-        r"(.+?)[，,]?(?:这([两二三四五])种)?(?:都可以|都行|均可)", phrase)
+        r"(?:我)?(?:这次|本次)?(?:只接受|只考虑|只选|接受|可选|可坐|坐)?"
+        r"(.+?)" + TRANSPORT_LIST_END, phrase)
     if not match:
         return False
     names, count = match.groups()
-    if count and {"两": 2, "二": 2, "三": 3, "四": 4, "五": 5}[count] != len(value):
+    if count and TRANSPORT_COUNTS.get(count, count) != str(len(value)):
         return False
     parts = re.split(r"以及|或者|[、，,和与或/]", names)
     listed = {TRANSPORT_NAMES.get(part.strip()) for part in parts}

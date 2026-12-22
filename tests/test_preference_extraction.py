@@ -15,6 +15,7 @@ from backend.extraction import DRAFT_SCHEMA, RESPONSE, RESPONSE_SCHEMA
 from backend.extraction_provider import ExtractionProvider, SAMPLES
 from backend.main import create_app
 from backend.models import PreferencesRequest
+from core.transport_codes import LABELS_ZH
 from test_rooms_api import BASE, ROOM, member_headers
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -243,6 +244,84 @@ class ExtractionTests(unittest.TestCase):
                 self.assertEqual([(i["field"], i["code"]) for i in result["issues"]],
                                  [("/fields/allowed_transport", code)])
 
+    def test_transport_list_formatting_keeps_explicit_consent(self):
+        before = self.snapshot()
+        for phrase in ("我这次步行与打车均可", "步行和打车这2种都可以。", "步行与打车均可，",
+                       "本次只接受步行、打车，这两种均可", "步行与打车均可"):
+            raw = deepcopy(CASES[0]["draft"])
+            raw["fields"]["allowed_transport"].update(raw_text=phrase, value=["taxi", "walk"])
+            text = "预算不超过80元，" + phrase.rstrip("，") + "，没有禁忌。"
+            with self.subTest(phrase=phrase), patch.object(self.provider, "extract", return_value=raw):
+                result = self.extract(text)
+                self.assertEqual(result["status"], "ready")
+                self.assertEqual(result["draft"]["allowed_transport"], ["taxi", "walk"])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_transport_requires_matching_evidence_in_members_text(self):
+        before = self.snapshot()
+        for text, evidence in [
+            ("明天下午出门", None),
+            ("我 想先看看", " "),
+            ("交通随便", "步行与打车均可"),
+            ("只接受步行", "只接受步行"),
+            ("我不接受步行与打车均可", "步行与打车均可"),
+            ("步行与打车均可，但我不能打车", "步行与打车均可"),
+            ("我这次步行与打车均可，别打车", "我这次步行与打车均可"),
+            ("步行与打车均可但现在只接受步行", "步行与打车均可"),
+            ("只接受步行、打车和地铁", "只接受步行、打车"),
+            ("步行与打车均可。不过打车不行。", "步行与打车均可"),
+            ("步行与打车都不接受", "步行与打车都不接受"),
+            ("除步行与打车以外都可以", "步行与打车"),
+            ("步行与打车这3种均可", "步行与打车这3种均可"),
+            ("除了步行与打车都行", "步行与打车都行"),
+            ("步行打车均可", "步行打车均可"),
+            ("步行打车均可", "步行打车"),
+            ("步行与打车这3种均可", "步行与打车"),
+        ]:
+            raw = deepcopy(CASES[0]["draft"])
+            raw["fields"]["allowed_transport"].update(raw_text=evidence, value=["walk", "taxi"])
+            raw["source_text"] = "步行与打车均可，没有禁忌。"
+            original = deepcopy(raw)
+            with self.subTest(text=text), patch.object(self.provider, "extract", return_value=raw):
+                result = self.extract(text + "。没有禁忌。")
+                self.assertEqual(result["status"], "needs_clarification")
+                self.assertNotIn("allowed_transport", result["draft"])
+                self.assertEqual([i["code"] for i in result["issues"]], ["TRANSPORT_VAGUE"])
+                self.assertEqual(result["fields"]["allowed_transport"], {"state": "ambiguous"})
+                self.assertEqual(raw, original)
+                if not evidence or evidence not in text:
+                    self.assertIsNone(result["issues"][0]["evidence"])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_other_transport_exclusion_does_not_block_allowed_mode(self):
+        for text, evidence, modes in [
+            ("不能打车，不过可坐地铁，预算不超过80元", "可坐地铁", ["metro"]),
+            ("我不能打车但可以乘地铁", "可以乘地铁", ["metro"]),
+            ("地铁和公交均可但预算不能超过80元", "地铁和公交均可", ["metro", "bus"]),
+            ("只接受公交，地铁这2种均可", "只接受公交，地铁这2种均可", ["metro", "bus"]),
+        ]:
+            raw = deepcopy(CASES[0]["draft"])
+            raw["fields"]["allowed_transport"].update(raw_text=evidence, value=modes)
+            with self.subTest(text=text), patch.object(self.provider, "extract", return_value=raw):
+                result = self.extract(text + "，没有禁忌。")
+                self.assertEqual(result["status"], "ready")
+                self.assertEqual(result["draft"]["allowed_transport"], modes)
+
+    def test_mode_word_alone_does_not_override_context(self):
+        for text, evidence, code in [
+            ("我不会骑车", "骑车", "bicycle"),
+            ("我不喜欢坐地铁", "地铁", "metro"),
+            ("打车不太方便", "打车", "taxi"),
+            ("下午去步行街，交通随便", "步行", "walk"),
+            ("下午去business中心", "bus", "bus"),
+        ]:
+            raw = deepcopy(CASES[0]["draft"])
+            raw["fields"]["allowed_transport"].update(raw_text=evidence, value=[code])
+            with self.subTest(text=text), patch.object(self.provider, "extract", return_value=raw):
+                result = self.extract(text + "，没有禁忌。")
+                self.assertNotIn("allowed_transport", result["draft"])
+                self.assertEqual([i["code"] for i in result["issues"]], ["TRANSPORT_VAGUE"])
+
     def test_taboo_unknown_missing_and_explicit_none_use_different_paths(self):
         for phrase, state, value, expected in [
             (None, "missing", None, "TABOO_MISSING"),
@@ -275,7 +354,7 @@ class ExtractionTests(unittest.TestCase):
         self.provider.api_key = "test-secret"
         draft = deepcopy(CASES[-1]["draft"])
         draft["fields"] = {k: draft["fields"][k] for k in DRAFT_SCHEMA["properties"]["fields"]["required"]}
-        draft["fields"]["allowed_transport"]["value"] = ["bike", "bicycle"]
+        draft["fields"]["allowed_transport"].update(value=["bike", "bicycle"], raw_text="骑车")
         text = "我骑车，无禁忌"
         response = httpx.Response(200, request=httpx.Request("POST", self.provider.url),
                                   json={"choices": [{"message": {"content": json.dumps(draft)}}]})
@@ -353,9 +432,11 @@ class ExtractionTests(unittest.TestCase):
                 key: {"state": "resolved", "value": value} for key, value in form.items()
             }}
             raw["fields"]["taboo_tags"]["raw_text"] = "无禁忌"
+            transport = "只接受" + "、".join(LABELS_ZH[code] for code in form["allowed_transport"])
+            raw["fields"]["allowed_transport"]["raw_text"] = transport
             headers = member_headers(members[index])
             with patch.object(self.provider, "extract", return_value=raw):
-                result = self.extract("无禁忌", headers)
+                result = self.extract(transport + "，无禁忌", headers)
             self.assertEqual(result["draft"], form)
             self.assertEqual(self.snapshot()["preference_revision"], index)
             for body in [result["draft"], form]:
