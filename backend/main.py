@@ -148,7 +148,7 @@ def create_app(db_path: str | Path | None = None, *, extractor: ExtractionProvid
         yield
 
     application = FastAPI(
-        title="同行计划共享房间", version="0.1", lifespan=lifespan,
+        title="同行计划共享房间", version="2.0.0", lifespan=lifespan,
         responses={422: {"model": ErrorResponse, "description": "请求字段缺失或无效"}},
     )
 

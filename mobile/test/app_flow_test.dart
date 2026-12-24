@@ -21,7 +21,7 @@ void main() {
 
     await tester.tap(find.text('和朋友一起计划'));
     await tester.pumpAndSettle();
-    expect(find.text('服务地址'), findsOneWidget);
+    expect(find.text('服务地址'), findsNothing);
     expect(find.text('你的显示名'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();

@@ -1,0 +1,19 @@
+[Unit]
+Description=Tongxing local preference model
+After=local-fs.target
+ConditionPathExists=/opt/tongxing/models/qwen.gguf
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/llama-server -m /opt/tongxing/models/qwen.gguf --host 127.0.0.1 --port 18081 -c 4096 -t 2 -np 1 --no-webui --log-disable -a Qwen2.5-0.5B-Instruct-Q4_K_M
+Restart=on-failure
+RestartSec=5
+Nice=5
+MemoryMax=900M
+ProtectSystem=strict
+PrivateTmp=true
+ProtectHome=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

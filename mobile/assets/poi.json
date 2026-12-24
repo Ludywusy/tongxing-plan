@@ -1,0 +1,467 @@
+{
+  "data_version": "lzu-poi-1.0.0",
+  "schema_version": "1.0",
+  "reviewed_on": "2026-12-01",
+  "origin": {
+    "id": "campus-lzu-chengguan-west",
+    "name": "兰州大学城关校区西区正门",
+    "category": "campus_origin",
+    "location": "兰州市城关区天水南路；门外集合",
+    "coordinates": null,
+    "source_ids": [
+      "lzu"
+    ]
+  },
+  "pois": [
+    {
+      "id": "poi-waterwheel",
+      "name": "水车博览园",
+      "category": "theme_park",
+      "environment": "outdoor",
+      "location": "兰州市城关区南滨河东路黄河沿线",
+      "coordinates": null,
+      "source_ids": [
+        "river"
+      ],
+      "opening": {
+        "status": "unknown",
+        "weekdays": null,
+        "window": null,
+        "note": "未录入可用的常规营业窗口。"
+      },
+      "admission": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "未核实当日基本入场要求和费用。"
+      },
+      "access_note": null,
+      "demonstration": {
+        "duration_minutes": 45,
+        "opening": {
+          "opens": "08:00",
+          "closes": "18:00",
+          "admission_cutoff": null
+        },
+        "opening_status": "simulated",
+        "reserve_cents": 1000,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-zhongshan",
+      "name": "中山桥",
+      "category": "landmark",
+      "environment": "outdoor",
+      "location": "兰州市城关区黄河南岸桥头（演示会合点）",
+      "coordinates": null,
+      "source_ids": [
+        "river"
+      ],
+      "opening": {
+        "status": "unknown",
+        "weekdays": null,
+        "window": null,
+        "note": "未录入可用的常规营业窗口。"
+      },
+      "admission": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "未核实当日基本入场要求和费用。"
+      },
+      "access_note": null,
+      "demonstration": {
+        "duration_minutes": 25,
+        "opening": {
+          "opens": "08:00",
+          "closes": "18:00",
+          "admission_cutoff": null
+        },
+        "opening_status": "simulated",
+        "reserve_cents": 500,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-baita",
+      "name": "白塔山公园",
+      "category": "park",
+      "environment": "outdoor",
+      "location": "兰州市城关区黄河北岸白塔山",
+      "coordinates": null,
+      "source_ids": [
+        "river"
+      ],
+      "opening": {
+        "status": "unknown",
+        "weekdays": null,
+        "window": null,
+        "note": "未录入可用的常规营业窗口。"
+      },
+      "admission": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "未核实当日基本入场要求和费用。"
+      },
+      "access_note": null,
+      "demonstration": {
+        "duration_minutes": 45,
+        "opening": {
+          "opens": "08:00",
+          "closes": "18:00",
+          "admission_cutoff": null
+        },
+        "opening_status": "simulated",
+        "reserve_cents": 1000,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-yantan",
+      "name": "雁滩公园",
+      "category": "park",
+      "environment": "outdoor",
+      "location": "兰州市城关区雁滩片区",
+      "coordinates": null,
+      "source_ids": [
+        "routes"
+      ],
+      "opening": {
+        "status": "unknown",
+        "weekdays": null,
+        "window": null,
+        "note": "未录入可用的常规营业窗口。"
+      },
+      "admission": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "未核实当日基本入场要求和费用。"
+      },
+      "access_note": null,
+      "demonstration": {
+        "duration_minutes": 35,
+        "opening": {
+          "opens": "08:00",
+          "closes": "18:00",
+          "admission_cutoff": null
+        },
+        "opening_status": "simulated",
+        "reserve_cents": 800,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-yellow-river-mother",
+      "name": "黄河母亲雕塑",
+      "category": "landmark",
+      "environment": "outdoor",
+      "location": "兰州市黄河南岸小西湖片区",
+      "coordinates": null,
+      "source_ids": [
+        "river"
+      ],
+      "opening": {
+        "status": "regular_reference",
+        "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "window": {
+          "opens": "00:00",
+          "closes": "24:00",
+          "admission_cutoff": null
+        },
+        "note": "常规开放参考，不表示当日开放或预约成功。"
+      },
+      "admission": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "未核实当日基本入场要求和费用。"
+      },
+      "access_note": null,
+      "demonstration": {
+        "duration_minutes": 20,
+        "opening": {
+          "opens": "00:00",
+          "closes": "24:00",
+          "admission_cutoff": null
+        },
+        "opening_status": "regular_reference",
+        "reserve_cents": 500,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-xiaoxihu",
+      "name": "小西湖公园",
+      "category": "park",
+      "environment": "outdoor",
+      "location": "兰州市七里河区小西湖片区",
+      "coordinates": null,
+      "source_ids": [
+        "xiaoxihu"
+      ],
+      "opening": {
+        "status": "unknown",
+        "weekdays": null,
+        "window": null,
+        "note": "未录入可用的常规营业窗口。"
+      },
+      "admission": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "未核实当日基本入场要求和费用。"
+      },
+      "access_note": null,
+      "demonstration": {
+        "duration_minutes": 35,
+        "opening": {
+          "opens": "08:00",
+          "closes": "18:00",
+          "admission_cutoff": null
+        },
+        "opening_status": "simulated",
+        "reserve_cents": 800,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-lanzhou-museum",
+      "name": "兰州市博物馆",
+      "category": "museum",
+      "environment": "indoor",
+      "location": "兰州市城关区庆阳路白衣寺塔旁，参观室内展厅",
+      "coordinates": null,
+      "source_ids": [
+        "city-museum",
+        "river"
+      ],
+      "opening": {
+        "status": "unknown",
+        "weekdays": null,
+        "window": null,
+        "note": "未录入可用的常规营业窗口。"
+      },
+      "admission": {
+        "status": "confirmed_free",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "基本参观或阅览免费；不含讲解、活动或消费。"
+      },
+      "access_note": "查馆方当日公告和预约规则。",
+      "demonstration": {
+        "duration_minutes": 60,
+        "opening": {
+          "opens": "09:00",
+          "closes": "17:00",
+          "admission_cutoff": "16:30"
+        },
+        "opening_status": "simulated",
+        "reserve_cents": null,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-library-east",
+      "name": "甘肃省图书馆总馆东区",
+      "category": "library",
+      "environment": "indoor",
+      "location": "兰州市城关区南滨河东路488号馆区，西北地方文献阅览",
+      "coordinates": null,
+      "source_ids": [
+        "library-east",
+        "library-service"
+      ],
+      "opening": {
+        "status": "regular_reference",
+        "weekdays": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "window": {
+          "opens": "09:00",
+          "closes": "17:00",
+          "admission_cutoff": null
+        },
+        "note": "常规开放参考，不表示当日开放或预约成功。"
+      },
+      "admission": {
+        "status": "confirmed_free",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "基本参观或阅览免费；不含讲解、活动或消费。"
+      },
+      "access_note": "以分区时段为准，遵守阅览管理。",
+      "demonstration": {
+        "duration_minutes": 45,
+        "opening": {
+          "opens": "09:00",
+          "closes": "17:00",
+          "admission_cutoff": null
+        },
+        "opening_status": "regular_reference",
+        "reserve_cents": null,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-gansu-museum",
+      "name": "甘肃省博物馆",
+      "category": "museum",
+      "environment": "indoor",
+      "location": "兰州市七里河区，基本陈列展厅",
+      "coordinates": null,
+      "source_ids": [
+        "province-museum",
+        "river"
+      ],
+      "opening": {
+        "status": "unknown",
+        "weekdays": null,
+        "window": null,
+        "note": "未录入可用的常规营业窗口。"
+      },
+      "admission": {
+        "status": "confirmed_free",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "基本参观或阅览免费；不含讲解、活动或消费。"
+      },
+      "access_note": "未核实四人余位；演示预约和安检排队不另计。",
+      "demonstration": {
+        "duration_minutes": 60,
+        "opening": {
+          "opens": "09:00",
+          "closes": "17:00",
+          "admission_cutoff": "16:30"
+        },
+        "opening_status": "simulated",
+        "reserve_cents": null,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-jiandu",
+      "name": "甘肃简牍博物馆",
+      "category": "museum",
+      "environment": "indoor",
+      "location": "兰州市七里河区银滩南路12号",
+      "coordinates": null,
+      "source_ids": [
+        "jiandu-address",
+        "jiandu-hours",
+        "river"
+      ],
+      "opening": {
+        "status": "regular_reference",
+        "weekdays": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "window": {
+          "opens": "09:00",
+          "closes": "17:00",
+          "admission_cutoff": "16:30"
+        },
+        "note": "常规开放参考，不表示当日开放或预约成功。"
+      },
+      "admission": {
+        "status": "confirmed_free",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "基本参观或阅览免费；不含讲解、活动或消费。"
+      },
+      "access_note": "出行前重查开放、预约及停止入场时间。",
+      "demonstration": {
+        "duration_minutes": 40,
+        "opening": {
+          "opens": "09:00",
+          "closes": "17:00",
+          "admission_cutoff": "16:30"
+        },
+        "opening_status": "regular_reference",
+        "reserve_cents": null,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-duzhe",
+      "name": "读者博物馆",
+      "category": "museum",
+      "environment": "indoor",
+      "location": "兰州市城关区读者文化片区，详细入口待核",
+      "coordinates": null,
+      "source_ids": [
+        "readers"
+      ],
+      "opening": {
+        "status": "unknown",
+        "weekdays": null,
+        "window": null,
+        "note": "未录入可用的常规营业窗口。"
+      },
+      "admission": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "未核实当日基本入场要求和费用。"
+      },
+      "access_note": "仅备选；营业、费用及预约待核。",
+      "demonstration": {
+        "duration_minutes": 40,
+        "opening": {
+          "opens": "09:00",
+          "closes": "17:00",
+          "admission_cutoff": "16:30"
+        },
+        "opening_status": "simulated",
+        "reserve_cents": 1000,
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "poi-dunhuang-art",
+      "name": "敦煌艺术馆",
+      "category": "gallery",
+      "environment": "indoor",
+      "location": "兰州市城关区黄河南岸读者大道片区，详细入口待核",
+      "coordinates": null,
+      "source_ids": [
+        "readers",
+        "dha-closure"
+      ],
+      "opening": {
+        "status": "closure_notice",
+        "weekdays": null,
+        "window": null,
+        "note": "公告自 2026-09-07 起暂停开放；未确认复开，演示不选。"
+      },
+      "admission": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "未核实当日基本入场要求和费用。"
+      },
+      "access_note": null,
+      "demonstration": null
+    }
+  ]
+}

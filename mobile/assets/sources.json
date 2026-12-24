@@ -1,0 +1,132 @@
+{
+  "data_version": "lzu-poi-1.0.0",
+  "schema_version": "1.0",
+  "sources": [
+    {
+      "id": "lzu",
+      "publisher": "兰州大学",
+      "url": "https://wyy.lzu.edu.cn/wyynew/upload/files/20210629/18b06d0b94a64dd7988e09a26197b599.pdf#page=1",
+      "published_on": null,
+      "reviewed_on": "2026-12-01",
+      "supports": "交通指南明确城关校区西区正门在天水南路；非通行许可。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "river",
+      "publisher": "甘肃省文化和旅游厅",
+      "url": "https://www.gswbj.gov.cn/a/2026/06/10/28550.html",
+      "published_on": "2026-06-10",
+      "reviewed_on": "2026-12-01",
+      "supports": "核对水车博览园、中山桥、黄河母亲雕塑和白塔山公园；雕塑常规全天可观览；列出三家基本免费开放的文博场馆。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "routes",
+      "publisher": "兰州文旅线路（文博会官网刊载）",
+      "url": "https://www.gswbj.gov.cn/a/2024/04/17/20156.html",
+      "published_on": "2024-04-17",
+      "reviewed_on": "2026-12-01",
+      "supports": "识别雁滩公园，不是雁滩雕塑公园。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "xiaoxihu",
+      "publisher": "甘肃省财政厅公开材料",
+      "url": "https://czt.gansu.gov.cn/doc/2018_10/%7B95C76507-96E8-43C3-9FC0-538A89A4220B%7D.pdf#page=4",
+      "published_on": null,
+      "reviewed_on": "2026-12-01",
+      "supports": "小西湖公园位于七里河区小西湖片区；不支持开放时间。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "city-museum",
+      "publisher": "文博会官网刊载的兰州市博物馆改造报道",
+      "url": "https://www.gswbj.gov.cn/a/2019/08/21/2839.html",
+      "published_on": "2019-08-21",
+      "reviewed_on": "2026-12-01",
+      "supports": "识别庆阳路馆址及白衣寺塔，不据此确认营业。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "library-east",
+      "publisher": "甘肃省图书馆",
+      "url": "https://www.gslib.com.cn/gtgg/content_16618",
+      "published_on": "2026-10-26",
+      "reviewed_on": "2026-12-01",
+      "supports": "总馆东区复开；西北地方文献阅览窗口周二至周日 09:00–17:00。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "library-service",
+      "publisher": "甘肃省图书馆",
+      "url": "https://www.gslib.com.cn/gtjj/dzfw",
+      "published_on": null,
+      "reviewed_on": "2026-12-01",
+      "supports": "基本读者服务免费；开放时段以分区公告为准。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "province-museum",
+      "publisher": "甘肃省博物馆",
+      "url": "https://www.gansumuseum.com/",
+      "published_on": null,
+      "reviewed_on": "2026-12-01",
+      "supports": "馆方参观信息及预约入口；未凭网站预订或核验实际余位。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "jiandu-address",
+      "publisher": "甘肃省社会科学界联合会（馆方供稿）",
+      "url": "https://www.gsskl.gov.cn/show/id/3340.html",
+      "published_on": "2026-09-04",
+      "reviewed_on": "2026-12-01",
+      "supports": "馆址在七里河区银滩南路12号，参观有预约服务。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "jiandu-hours",
+      "publisher": "文博会官网刊载的甘肃简牍博物馆开馆信息",
+      "url": "https://www.gswbj.gov.cn/a/2023/09/11/18548.html",
+      "published_on": "2023-09-11",
+      "reviewed_on": "2026-12-01",
+      "supports": "周二至周日 09:00–17:00，16:30 停止入馆；常规参考，非当日确认。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "readers",
+      "publisher": "兰州文旅线路（文博会官网刊载）",
+      "url": "https://www.gswbj.gov.cn/a/2026/06/11/28565.html",
+      "published_on": "2026-06-11",
+      "reviewed_on": "2026-12-01",
+      "supports": "识别读者博物馆、敦煌艺术馆与水车博览园的市区场景；不作时间或票价证据。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "dha-closure",
+      "publisher": "敦煌研究院",
+      "url": "https://www.dha.ac.cn/8-xw-sslist.jsp?currentnum=174&newskeycode2=&searchScope=0&wbtreeid=1021",
+      "published_on": "2026-09-04",
+      "reviewed_on": "2026-12-01",
+      "supports": "暂停开放公告自 2026-09-07 起生效；未确认恢复日。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "metro",
+      "publisher": "兰州市轨道交通有限公司",
+      "url": "https://www.lzgdjt.com/lzgd/serve.jsp",
+      "published_on": null,
+      "reviewed_on": "2026-12-01",
+      "supports": "运营服务与票价查询入口；没有逐段取价，页面未选站时的默认值不作票价。",
+      "reuse_status": "permission_unconfirmed"
+    },
+    {
+      "id": "demo-model",
+      "publisher": "同行计划本地演示数据包",
+      "url": null,
+      "published_on": null,
+      "reviewed_on": "2026-12-01",
+      "reuse_status": "synthetic",
+      "supports": "人工设定的星期六时间窗、交通分钟/金额、停留与费用占位；未拷贝地图、实时报价或时刻表。"
+    }
+  ]
+}

@@ -57,3 +57,7 @@ Thumbs.db
 *.sqlite
 *.sqlite-*
 tmp/
+*.apk
+*.aab
+*.gguf
+deploy/**/model.env

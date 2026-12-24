@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 
+from backend import compact_extraction
 from algorithm.draft_validator import INTEREST_TAGS, KNOWN_TAGS
 from core.transport_codes import ALIASES, CANONICAL, LABELS_ZH
 
@@ -78,6 +79,9 @@ class ExtractionProvider:
         self.url = os.getenv("TONGXING_EXTRACT_URL", "").strip()
         self.api_key = os.getenv("TONGXING_EXTRACT_API_KEY", "").strip()
         self.timeout = 15.0
+        self.compact = os.getenv("TONGXING_EXTRACT_PROFILE") == "local-compact" and self.mode == "model"
+        self.prompt_version = compact_extraction.VERSION if self.compact else PROMPT_VERSION
+        self._slots = asyncio.Semaphore(4)
 
     async def extract(self, text: str, trip_date: str, timezone: str) -> dict:
         if self.mode == "mock":
@@ -98,9 +102,13 @@ class ExtractionProvider:
             ],
         }
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        if self.compact:
+            if self._slots.locked():
+                raise ExtractionFailure("rate_limited")
+            payload = compact_extraction.request(self.model, text)
         try:
             async with asyncio.timeout(self.timeout):
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                async with self._slots, httpx.AsyncClient(timeout=self.timeout) as client:
                     response = await client.post(self.url, headers=headers, json=payload)
             if not response.is_success:
                 reason = "rate_limited" if response.status_code == 429 else "provider_unavailable"
@@ -108,7 +116,8 @@ class ExtractionProvider:
             message = response.json()["choices"][0]["message"]
             if message.get("refusal"):
                 raise ExtractionFailure("provider_unavailable", category="refusal")
-            return json.loads(message["content"])
+            output = json.loads(message["content"])
+            return compact_extraction.project(output, text, trip_date) if self.compact else output
         except (TimeoutError, httpx.TimeoutException):
             raise ExtractionFailure("timeout") from None
         except (httpx.HTTPError, httpx.InvalidURL, UnicodeEncodeError) as exc:

@@ -1,26 +1,48 @@
-# 同行计划 Android 客户端
+# 同行计划 2.0 使用与验收
 
-联机房间支持创建、加入、保存本人偏好和刷新共享状态。四人提交后，发起人可以发布候选，成员可以比较方案和改投。发起人选定后，四人分别确认同一版本，服务端锁定方案。离线入口保留单机四身份的投票、版本确认和降雨替代流程。
+本版基于 Android 1.0.0 客户端开发。保留原图标、四栏联机导航、离线四身份演练、协商记录和清单。首页与联机房间采用浅色桥景，其他页面沿用象牙白、雾蓝和暖金配色。应用 ID 仍为 cn.edu.lzu.tongxing_plan，版本号 2.0.0，构建号 20。使用原 Android 调试证书签署 Release 包，仅供项目联调。
 
-联机需填写同一服务电脑的局域网地址，例如 `http://192.168.1.10:8000/api/v0.1`。每台手机独立保存成员凭证及未确认的建房/加入请求，重试沿用原幂等键。已有身份时地址锁定。服务必须使用同一 SQLite 文件持久化房间。
+## 直接体验
 
-在 `mobile/` 执行：
+- 打开「离线体验完整流程」，可在一台手机上切换模拟成员。首页「兰州地点与交通」支持搜索、室内外筛选和展开单向路段。
+- 打开「和朋友一起计划」进入共享房间。2.0 已部署到原公网服务 `https://47.93.182.71/api/v0.1`，首次安装无需配置。若以前改过联机地址，可在建房或加入前通过右上角的设置恢复默认值。所有成员需连接同一个服务。已有房间时禁止切换，以免把凭证发给其他服务。清除本机凭证不会释放服务端名额。
+- 本机预演不代表多人投票成功。共享房间需要四名成员。协商留言和随行清单仍保存在本机，协商汇总可复制分享。
+
+## 四人联机演练
+
+1. 四部手机打开「和朋友一起计划」，分别填写显示名。房主和成员使用相同的服务器。
+2. 房主点「使用团队演练日期 · 2026-12-05」创建房间，其余三人凭邀请码加入。该日期用于复现实验，模拟用时、费用及开放时段不代表实时情况。各成员可启用「自动同步」，也可手动刷新。
+3. 各自点「填入我的降雨演练样例」，核对后提交。也可点「用一句话填写偏好」生成草稿。示例为「下午一点半到五点，每人预算 80 元含往返交通，可坐地铁和公交，无禁忌」。原服务器在本机运行 Qwen2.5 0.5B，结合原文核对与规则校验，用户需要核实草稿后提交。交通、预算或禁忌存在歧义时请补全。多个时间窗在本版需选定一段。
+4. 四人提交后由房主生成共享候选。四人均投水车博览园至中山桥方案。房主选定，四人确认同一版本。展开节点可查路段参考价，查询不会改变已定成本。
+5. 转到「变更」，房主开始行程。预览降雨后先取消，再预览并批准。成员刷新核对首站是否改到图书馆，全组费用由 80 元降至 40 元。也可另建房测试闭馆及延误。批准前仍按原版执行。
+6. 「导出日历」预览确认后保存 .ics，再从日历软件导入。「复制通知」仅写入剪贴板，需自行选择发送对象。
+
+## PR 与验证范围
+
+| PR | 交付位置 |
+| --- | --- |
+| #1、#2、#4、#6、#7 | 1.0 房间、偏好、投票改投、改选、同版锁定。共享批次优先，响应不完整时只读取状态，不重发写请求 |
+| #5、#9、#14 | 地点和交通资料、演练预填、方向与地点 ID 核对。使用仓库数据和复现样例 |
+| #10、#12、#15、#16 | 草稿预览、人工确认、交通原文与追问。评测报告、保留集及模型校验留在后端和测试环境 |
+| #11、#13 | 路线快照、启动、变更预览与审批、历史记录、日历和通知 |
+
+使用 Flutter 3.32.8、JDK 17、Android SDK 35。先在仓库根目录创建 Python 3.13 虚拟环境 `.venv` 并安装 `backend/requirements.txt` 中的依赖。仓库根目录运行下列命令，联调将启动临时本地服务并使用独立数据库。
 
 ```powershell
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --debug
+$root = (Get-Location).Path
+Set-Location mobile
+flutter pub get --enforce-lockfile
+flutter analyze --no-pub
+flutter test --no-pub --dart-define="ROOM_REPO_ROOT=$root" --dart-define="ROOM_PYTHON=$root\.venv\Scripts\python.exe"
+flutter build apk --release --no-pub
 ```
 
-Windows 非 ASCII 路径可在仓库根目录运行 `./tools/build-apk.ps1`，设置 `TONGXING_FLUTTER` 指向 flutter.bat、`TONGXING_ANDROID_SDK` 指向 Android SDK；脚本在临时 ASCII 路径构建并回拷 `mobile/build/app/outputs/flutter-apk/app-debug.apk`。
+本地通过 46 项 Flutter 测试、146 项后端与项目测试、7 项算法测试。额外的公网测试通过 4 个独立的客户端连接正式服务，覆盖四人建房加入、模型草稿与追问、偏好提交、批次重开、改投改选、锁定与出发、路段查询、降雨、闭馆、延误、取消和批准、过期操作拦截，以及通知和日历导出。未在四部实体手机上同步操作或导入系统日历，未用新模型复跑历史保留集。
 
-固定回归源为 `../fixtures/demo-trip.json`（1.1），对应 `assets/demo-trip-1.1.json`。扩展离线体验源为 `../fixtures/demo-trip-1.2.json`，对应 `assets/demo-trip.json`。不要把不同版本互相覆盖。数据均为合成样例，时间与费用不代表实时信息。
-
-跨栈测试需要仓库 Python 虚拟环境，普通 `flutter test` 会跳过它：
+公网测试为显式启用项，会创建 3 个带 QA2 前缀的测试房间。普通测试不会写入公网服务。
 
 ```powershell
-flutter test test/live_room_api_test.dart --dart-define=ROOM_REPO_ROOT=C:/path/to/tongxing-plan --dart-define=ROOM_PYTHON=C:/path/to/tongxing-plan/.venv/Scripts/python.exe
+flutter test --no-pub test/live_room_api_test.dart --plain-name "public HTTPS" --dart-define="ROOM_REPO_ROOT=$root" --dart-define=ROOM_PUBLIC_TEST=true
 ```
 
-该测试启动临时本机服务和数据库，运行四个独立客户端，验证改投、改选、改预算后重新发布、拒绝旧请求和重启后读取锁定方案。四台手机的验收需另行实测。演示日期、提交样例和请求字段见 [四人联调示例](../docs/api-contract.md#210-四人联调示例)。
+详细配置见[部署与验收记录](../deploy/tongxing-2.0/README.md)。

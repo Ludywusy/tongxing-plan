@@ -1,0 +1,810 @@
+{
+  "data_version": "lzu-poi-1.0.0",
+  "schema_version": "1.0",
+  "reviewed_on": "2026-12-01",
+  "transport_codes_version": "1.0",
+  "segments": [
+    {
+      "id": "t01a",
+      "from_id": "campus-lzu-chengguan-west",
+      "to_id": "poi-waterwheel",
+      "mode": "bus",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 25,
+        "fare_cents": 200,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t01b",
+      "from_id": "poi-waterwheel",
+      "to_id": "campus-lzu-chengguan-west",
+      "mode": "bus",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 29,
+        "fare_cents": 200,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t02a",
+      "from_id": "poi-waterwheel",
+      "to_id": "poi-zhongshan",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 37,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t02b",
+      "from_id": "poi-zhongshan",
+      "to_id": "poi-waterwheel",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 39,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t03a",
+      "from_id": "poi-zhongshan",
+      "to_id": "campus-lzu-chengguan-west",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 30,
+        "fare_cents": 300,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t03b",
+      "from_id": "campus-lzu-chengguan-west",
+      "to_id": "poi-zhongshan",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 28,
+        "fare_cents": 300,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t04a",
+      "from_id": "campus-lzu-chengguan-west",
+      "to_id": "poi-lanzhou-museum",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 18,
+        "fare_cents": 200,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t04b",
+      "from_id": "poi-lanzhou-museum",
+      "to_id": "campus-lzu-chengguan-west",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 20,
+        "fare_cents": 200,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t05a",
+      "from_id": "poi-lanzhou-museum",
+      "to_id": "poi-library-east",
+      "mode": "bus",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 20,
+        "fare_cents": 200,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t05b",
+      "from_id": "poi-library-east",
+      "to_id": "poi-lanzhou-museum",
+      "mode": "bus",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 23,
+        "fare_cents": 200,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t06a",
+      "from_id": "poi-library-east",
+      "to_id": "campus-lzu-chengguan-west",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 28,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t06b",
+      "from_id": "campus-lzu-chengguan-west",
+      "to_id": "poi-library-east",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 27,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t07a",
+      "from_id": "campus-lzu-chengguan-west",
+      "to_id": "poi-gansu-museum",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 40,
+        "fare_cents": 400,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t07b",
+      "from_id": "poi-gansu-museum",
+      "to_id": "campus-lzu-chengguan-west",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 42,
+        "fare_cents": 400,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t08a",
+      "from_id": "poi-gansu-museum",
+      "to_id": "poi-jiandu",
+      "mode": "taxi",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "group_total",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 22,
+        "fare_cents": 2401,
+        "fare_basis": "group_total",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t08b",
+      "from_id": "poi-jiandu",
+      "to_id": "poi-gansu-museum",
+      "mode": "taxi",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "group_total",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 24,
+        "fare_cents": 2600,
+        "fare_basis": "group_total",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t09a",
+      "from_id": "poi-jiandu",
+      "to_id": "campus-lzu-chengguan-west",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 45,
+        "fare_cents": 500,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t09b",
+      "from_id": "campus-lzu-chengguan-west",
+      "to_id": "poi-jiandu",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 43,
+        "fare_cents": 500,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t10a",
+      "from_id": "poi-library-east",
+      "to_id": "poi-zhongshan",
+      "mode": "bus",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 28,
+        "fare_cents": 200,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t10b",
+      "from_id": "poi-zhongshan",
+      "to_id": "poi-library-east",
+      "mode": "bus",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 30,
+        "fare_cents": 200,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t11a",
+      "from_id": "poi-zhongshan",
+      "to_id": "poi-baita",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 15,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t11b",
+      "from_id": "poi-baita",
+      "to_id": "poi-zhongshan",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 12,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t12a",
+      "from_id": "poi-waterwheel",
+      "to_id": "poi-yantan",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 24,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t12b",
+      "from_id": "poi-yantan",
+      "to_id": "poi-waterwheel",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 26,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t13a",
+      "from_id": "poi-library-east",
+      "to_id": "poi-duzhe",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 10,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t13b",
+      "from_id": "poi-duzhe",
+      "to_id": "poi-library-east",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 11,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t14a",
+      "from_id": "poi-zhongshan",
+      "to_id": "poi-yellow-river-mother",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 29,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t14b",
+      "from_id": "poi-yellow-river-mother",
+      "to_id": "poi-zhongshan",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 31,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t15a",
+      "from_id": "poi-yellow-river-mother",
+      "to_id": "poi-xiaoxihu",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 24,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t15b",
+      "from_id": "poi-xiaoxihu",
+      "to_id": "poi-yellow-river-mother",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 26,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t16a",
+      "from_id": "poi-xiaoxihu",
+      "to_id": "campus-lzu-chengguan-west",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 33,
+        "fare_cents": 300,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t16b",
+      "from_id": "campus-lzu-chengguan-west",
+      "to_id": "poi-xiaoxihu",
+      "mode": "metro",
+      "duration_minutes": null,
+      "fare": {
+        "status": "unknown",
+        "amount_cents": null,
+        "basis": "per_person",
+        "note": "没有逐段实测或核验票价，不是零元。"
+      },
+      "source_ids": [
+        "metro"
+      ],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 31,
+        "fare_cents": 300,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t17a",
+      "from_id": "poi-waterwheel",
+      "to_id": "poi-duzhe",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 12,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    },
+    {
+      "id": "t17b",
+      "from_id": "poi-duzhe",
+      "to_id": "poi-waterwheel",
+      "mode": "walk",
+      "duration_minutes": null,
+      "fare": {
+        "status": "not_applicable",
+        "amount_cents": 0,
+        "basis": "per_person",
+        "note": "仅步行，不购买交通服务。"
+      },
+      "source_ids": [],
+      "demonstration": {
+        "status": "simulated",
+        "valid_from": "2026-12-05T13:30:00+08:00",
+        "valid_until": "2026-12-05T17:00:00+08:00",
+        "minutes": 13,
+        "fare_cents": 0,
+        "fare_basis": "per_person",
+        "source_id": "demo-model"
+      }
+    }
+  ]
+}

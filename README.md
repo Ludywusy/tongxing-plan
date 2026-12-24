@@ -2,6 +2,19 @@
 
 面向大学生多人出行的协作项目：汇总时间、预算、交通和偏好，比较候选行程，记录成员确认，并展示降雨等变化对行程的影响。
 
+## Android 2.0
+
+[下载安装包](https://github.com/Ludywusy/tongxing-plan/releases/download/android-v2.0.0/tongxing-plan-2.0.apk) · [发布说明与校验文件](https://github.com/Ludywusy/tongxing-plan/releases/tag/android-v2.0.0) · [四人联机演练](mobile/README.md) · [后端与模型配置](deploy/tongxing-2.0/README.md)
+
+这版沿用 1.0 的操作布局，换用浅色界面和兰州桥景。四位成员可以分别填写偏好或用一句话生成草稿，再一起投票确定路线。房主可以根据降雨、闭馆和交通延误预览调整，批准后所有成员都能看到新行程。
+
+体验完整流程时，在「和朋友一起计划」中选择「使用团队演练日期 · 2026-12-05」。路线和费用来自团队模拟数据。安装包保留项目原调试签名，供课程演示和联调使用。
+
+<p>
+  <img src="docs/android-2.0/tongxing-2.0-home.png" alt="同行计划浅色首页" width="270">
+  <img src="docs/android-2.0/tongxing-2.0-room.png" alt="四人联机建房页" width="270">
+</p>
+
 ## 项目入口
 
 - [GitHub 仓库](https://github.com/Ludywusy/tongxing-plan)

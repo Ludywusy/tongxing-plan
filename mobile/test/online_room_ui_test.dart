@@ -25,14 +25,22 @@ void main() {
         },
         'member_token': 'unit-test-only',
       }, tripDate: '2026-11-28');
-      await store.saveBaseUrl('http://10.0.0.2:8000/api/v0.1');
       await store.saveIdentity(identity);
       var writes = 0;
+      var candidatePublications = 0;
       var disconnected = false;
       var emptyIntersection = false;
       final client = MockClient((request) async {
         expect(request.headers['Authorization'], 'Bearer unit-test-only');
         if (disconnected) throw http.ClientException('offline');
+        if (request.method == 'POST' &&
+            request.url.path.endsWith('/candidates/publish')) {
+          candidatePublications += 1;
+          expect(jsonDecode(request.body), {
+            'collection_round': 1,
+            'preference_revision': 0,
+          });
+        }
         if (request.method == 'PUT') {
           writes += 1;
           final body = jsonDecode(request.body) as Map;
@@ -120,12 +128,10 @@ void main() {
 
       await openPage();
       expect(find.text('4/4 已提交'), findsOneWidget);
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('online-service-url')))
-            .enabled,
-        isFalse,
-      );
+      expect(find.text('服务地址'), findsNothing);
+      expect(find.byKey(const Key('online-service-url')), findsNothing);
+      await tap(find.text('生成候选方案'));
+      expect(candidatePublications, 1);
       final budget = find.byKey(const Key('online-budget'));
       await tester.ensureVisible(budget);
       await tester.enterText(budget, '80.50');

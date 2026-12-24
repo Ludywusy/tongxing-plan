@@ -136,6 +136,7 @@ async def extract_preferences(store: RoomStore, provider: ExtractionProvider,
     context = await run_in_threadpool(store.extraction_context, room_id, token)
     request_id = f"extract-{uuid4().hex}"
     started = monotonic()
+    prompt_version = getattr(provider, "prompt_version", PROMPT_VERSION)
     outcome = "error"
     try:
         raw = await provider.extract(text, context["trip_date"], context["timezone"])
@@ -143,7 +144,7 @@ async def extract_preferences(store: RoomStore, provider: ExtractionProvider,
         response = {
             "request_id": request_id, "schema_version": "preference-draft-v1",
             "context": context, "extraction": {
-                "mode": provider.mode, "model_version": provider.model, "prompt_version": PROMPT_VERSION,
+                "mode": provider.mode, "model_version": provider.model, "prompt_version": prompt_version,
             },
             **result,
         }
@@ -166,4 +167,4 @@ async def extract_preferences(store: RoomStore, provider: ExtractionProvider,
         raise
     finally:
         LOG.info("request_id=%s mode=%s model=%s prompt=%s outcome=%s elapsed_ms=%d",
-                 request_id, provider.mode, provider.model, PROMPT_VERSION, outcome, (monotonic() - started) * 1000)
+                 request_id, provider.mode, provider.model, prompt_version, outcome, (monotonic() - started) * 1000)

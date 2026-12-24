@@ -2,9 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:label="同行计划"
         android:name="${applicationName}"
-        android:icon="@drawable/ic_tongxing">
+        android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
             android:exported="true"

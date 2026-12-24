@@ -1,13 +1,15 @@
 name: tongxing_plan
 description: Offline and shared-room trip planning client for Android.
 publish_to: none
-version: 0.2.0+2
+version: 2.0.0+20
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   http: ^1.6.0
   shared_preferences: ^2.5.3
@@ -23,3 +25,8 @@ flutter:
     - assets/demo-trip.json
     - assets/demo-trip-1.1.json
     - assets/lanzhou-weekend.png
+    - assets/app-icon.png
+    - assets/poi.json
+    - assets/travel_times.json
+    - assets/sources.json
+    - assets/rehearsal.json

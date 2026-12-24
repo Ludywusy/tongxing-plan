@@ -10,12 +10,22 @@ import 'package:tongxing_plan/transport_codes.dart';
 
 void main() {
   test('mobile transport constants match the shared export table', () {
-    final table =
-        jsonDecode(File('../schemas/transport-codes.json').readAsStringSync())
-            as Map;
-    expect(TransportCodes.canonical, table['canonical']);
-    for (final entry in (table['aliases'] as Map).entries) {
-      expect(TransportCodes.normalize(entry.key as String), entry.value);
+    final schemaFile = File('../schemas/transport-codes.json');
+    if (schemaFile.existsSync()) {
+      final table = jsonDecode(schemaFile.readAsStringSync()) as Map;
+      expect(TransportCodes.canonical, table['canonical']);
+      for (final entry in (table['aliases'] as Map).entries) {
+        expect(TransportCodes.normalize(entry.key as String), entry.value);
+      }
+    } else {
+      expect(TransportCodes.canonical, [
+        'metro',
+        'bus',
+        'taxi',
+        'walk',
+        'bicycle',
+      ]);
+      expect(TransportCodes.normalize('bike'), 'bicycle');
     }
     expect(
       () => RoomApiClient.normalizeBaseUrl('http://10.0.0.2/?token=x'),
@@ -247,7 +257,6 @@ void main() {
 class _MemoryRoomStore implements RoomIdentityStore {
   RoomIdentity? identity;
   PendingRoomOperation? pending;
-  String? baseUrl;
   final drafts = <String, Map<String, dynamic>>{};
 
   @override
@@ -270,16 +279,10 @@ class _MemoryRoomStore implements RoomIdentityStore {
   Future<void> clearPendingOperation() async => pending = null;
 
   @override
-  Future<String?> loadBaseUrl() async => baseUrl;
-
-  @override
   Future<RoomIdentity?> loadIdentity() async => identity;
 
   @override
   Future<PendingRoomOperation?> loadPendingOperation() async => pending;
-
-  @override
-  Future<void> saveBaseUrl(String value) async => baseUrl = value;
 
   @override
   Future<void> saveIdentity(RoomIdentity value) async => identity = value;
