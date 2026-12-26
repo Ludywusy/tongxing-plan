@@ -9,6 +9,9 @@ import 'room_time.dart';
 import 'transport_codes.dart';
 import 'trip_session.dart';
 
+// Checked against the app's pubspec by the field-build regression suite.
+const fieldBuildVersion = '2.0.5+25';
+
 void main() => runApp(const TongxingApp());
 
 class TongxingApp extends StatelessWidget {
@@ -128,7 +131,7 @@ class LandingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final horizontalPad = width < 400 ? 16.0 : 24.0;
-    final textWidth = MediaQuery.textScalerOf(context).scale(134);
+    final textWidth = MediaQuery.textScalerOf(context).scale(181);
     final artWidth = (width.clamp(0, 680) - 2 * horizontalPad - 54 - textWidth)
         .clamp(0.0, 214.0).toDouble();
     return Scaffold(
@@ -169,7 +172,7 @@ class LandingPage extends StatelessWidget {
                                   fontSize: 24, letterSpacing: 1.2,
                                   color: AppColors.ink, fontWeight: FontWeight.w700)),
                                 SizedBox(width: 7),
-                                Text('v2.0', style: TextStyle(
+                                Text('测试 $fieldBuildVersion', style: TextStyle(
                                   fontSize: 11, color: AppColors.inkSoft, fontWeight: FontWeight.w500)),
                               ],
                             )),

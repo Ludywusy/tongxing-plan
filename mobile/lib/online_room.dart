@@ -15,11 +15,12 @@ import 'transport_codes.dart';
 part 'room_journey.dart';
 part 'room_changes.dart';
 part 'room_draft.dart';
+part 'room_diagnostics.dart';
 
 String _candidateMoney(int? cents) =>
     cents == null ? '待补' : '¥${_formatCents(cents)}';
 
-const _defaultApiBase = 'https://47.93.182.71/api/v0.1';
+const _roomServerKey = 'room.server.v101';
 
 class RoomApiException implements Exception {
   const RoomApiException({
@@ -436,8 +437,7 @@ class SharedPreferencesRoomIdentityStore implements RoomIdentityStore {
   static Future<SharedPreferencesRoomIdentityStore> create() async =>
       SharedPreferencesRoomIdentityStore(await SharedPreferences.getInstance());
 
-  @override
-  Future<RoomIdentity?> loadIdentity() async {
+  RoomIdentity? _readIdentity() {
     final raw = _preferences.getString(_identityKey);
     if (raw == null) return null;
     try {
@@ -445,9 +445,29 @@ class SharedPreferencesRoomIdentityStore implements RoomIdentityStore {
         Map<String, dynamic>.from(jsonDecode(raw) as Map),
       );
     } on Object {
-      await clearIdentity();
       return null;
     }
+  }
+
+  Future<void> _remove(String key) async {
+    try {
+      if (!await _preferences.remove(key)) {
+        throw StateError('本机信息未完全清除，请重试。');
+      }
+    } on Object {
+      // A failed platform write may already have changed the in-memory cache.
+      await _preferences.reload();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<RoomIdentity?> loadIdentity() async {
+    final identity = _readIdentity();
+    if (identity == null && _preferences.containsKey(_identityKey)) {
+      await _remove(_identityKey);
+    }
+    return identity;
   }
 
   @override
@@ -457,7 +477,16 @@ class SharedPreferencesRoomIdentityStore implements RoomIdentityStore {
 
   @override
   Future<void> clearIdentity() async {
-    await _preferences.remove(_identityKey);
+    final current = _readIdentity();
+    if (current != null) {
+      // The user confirmed removal of this identity's draft and this room's
+      // local extras. Other rooms and the explicitly saved endpoint stay put.
+      await _remove(_draftKey(current));
+      for (final part in ['messages', 'contingency', 'settings']) {
+        await _remove('room.$part.v1.${current.roomId}');
+      }
+    }
+    await _remove(_identityKey);
   }
 
   @override
@@ -481,7 +510,7 @@ class SharedPreferencesRoomIdentityStore implements RoomIdentityStore {
 
   @override
   Future<void> clearPendingOperation() async {
-    await _preferences.remove(_pendingKey);
+    await _remove(_pendingKey);
   }
 
   String _draftKey(RoomIdentity identity) =>
@@ -969,6 +998,7 @@ const _preferenceTagAliases = {
   '购物': 'shopping',
   '逛街': 'shopping',
   '户外': 'outdoor',
+  '户外活动': 'outdoor',
   '展览': 'exhibition',
   '博物馆': 'museum',
   '手作': 'craft',
@@ -981,6 +1011,7 @@ const _preferenceTagAliases = {
   '图书馆': 'library',
   '主题公园': 'theme_park',
   '地标': 'landmark',
+  '地标建筑': 'landmark',
   '室内': 'indoor',
   '书店': 'bookstore',
   '公园': 'park',
@@ -1019,9 +1050,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     with WidgetsBindingObserver {
   final _draftText = TextEditingController();
   final _mustVisit = TextEditingController();
-  List<String> _questions = [];
+  List<_DraftQuestion> _questions = [];
   bool _foreground = true;
-  String _server = _defaultApiBase;
+  String _server = '';
 
   Future<void> _chooseServer() async {
     if (_busy || _identity != null || _pendingOperation != null) return;
@@ -1034,7 +1065,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                   scrollable: true,
                   title: const Text('房间服务设置'),
                   content: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('默认连接同行计划 2.0 公网服务。仅在可信网络中使用局域网地址，所有成员须连接同一服务。'),
+                    const Text('请使用主持人提供的测试地址。四人须连接同一服务。局域网地址仅限可信测试网络，不要填入邀请码或密钥。'),
                     const SizedBox(height: 14),
                     TextFormField(
                         initialValue: input,
@@ -1049,9 +1080,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                     TextButton(
                         onPressed: () => Navigator.pop(dialog),
                         child: const Text('取消')),
-                    TextButton(
-                        onPressed: () => Navigator.pop(dialog, _defaultApiBase),
-                        child: const Text('恢复默认')),
+                    if (_server.isNotEmpty)
+                      TextButton(
+                          onPressed: () => Navigator.pop(dialog, ''),
+                          child: const Text('清除地址')),
                     FilledButton(
                         onPressed: () {
                           try {
@@ -1074,13 +1106,16 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     setState(() => _busy = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString('room.server.v101', chosen)) {
+      final saved = chosen.isEmpty
+          ? await prefs.remove(_roomServerKey)
+          : await prefs.setString(_roomServerKey, chosen);
+      if (!saved) {
         throw StateError('服务地址保存失败');
       }
       if (mounted) {
         setState(() {
           _server = chosen;
-          _notice = '已保存房间服务地址。';
+          _notice = chosen.isEmpty ? '已清除地址，请重新设置。' : '已保存房间服务地址。';
           _error = null;
         });
       }
@@ -1101,6 +1136,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
 
   bool get _canSync =>
       mounted &&
+      _server.isNotEmpty &&
       !_initializing &&
       _identity != null &&
       _foreground &&
@@ -1129,7 +1165,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
 
   // Candidate UI state
   _OnlineCandidateFilter _candidateFilter = _OnlineCandidateFilter.all;
-  _OnlineCandidateSort _candidateSort = _OnlineCandidateSort.scoreDesc;
+  _OnlineCandidateSort _candidateSort = _OnlineCandidateSort.original;
   final Set<String> _expandedCandidateIds = {};
 
   // Unlimited-capacity & auto-regeneration state (v1.0)
@@ -1158,16 +1194,18 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
   int _contingencyBumpCount = 0;
   final List<String> _emergencyAuditLog = [];
   final Set<String> _checkedInNodeIds = {};
-  final Map<String, bool> _checklist = {
+  static const _defaultChecklist = <String, bool>{
     '地铁/公交乘车码': false,
     '学生证或展馆预约凭证': false,
     '充电宝与数据线': false,
     '晴雨伞/防风外套': false,
     '饮用水与纸巾': false,
   };
+  final _checklist = Map<String, bool>.of(_defaultChecklist);
   final _checklistController = TextEditingController();
 
-  final _roomNameController = TextEditingController(text: '兰州半日游');
+  static const _defaultRoomName = '兰州半日游';
+  final _roomNameController = TextEditingController(text: _defaultRoomName);
   final _displayNameController = TextEditingController();
   final _inviteController = TextEditingController();
   final _budgetController = TextEditingController(text: '80');
@@ -1196,9 +1234,14 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
       _store =
           widget.store ?? await SharedPreferencesRoomIdentityStore.create();
       final prefs = await SharedPreferences.getInstance();
-      _server = prefs.getString('room.server.v101') ?? _defaultApiBase;
       _identity = await _store!.loadIdentity();
       _pendingOperation = await _store!.loadPendingOperation();
+      final stored = prefs.getString(_roomServerKey) ?? '';
+      if (stored.isNotEmpty) {
+        _server = RoomApiClient.normalizeBaseUrl(stored);
+      } else if (_identity != null || _pendingOperation != null) {
+        _error = '原服务地址缺失，已停止同步。请先核对本机身份，不要把原凭证用于其他服务。';
+      }
       if (_identity?.tripDate != null) {
         final date = DateTime.tryParse(_identity!.tripDate!);
         if (date != null) _tripDate = date;
@@ -1214,7 +1257,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     } finally {
       if (mounted) setState(() => _initializing = false);
     }
-    if (_identity != null) await _refresh(showSpinner: false);
+    if (_identity != null && _server.isNotEmpty) {
+      await _refresh(showSpinner: false);
+    }
   }
 
   Future<void> _loadRoomExtras(String roomId) async {
@@ -1286,17 +1331,18 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
             RoomTime.toWallTime(DateTime.now())
         : _tripDate;
     _tripDate = date;
+    final isRehearsal = _dateOnly(date) == '2026-12-05';
     _startAt = RoomTime.fromWallTime(
-      DateTime.utc(date.year, date.month, date.day, 13),
+      DateTime.utc(date.year, date.month, date.day, 13, isRehearsal ? 30 : 0),
     );
     _endAt = RoomTime.fromWallTime(
-      DateTime.utc(date.year, date.month, date.day, 17, 30),
+      DateTime.utc(date.year, date.month, date.day, 17, isRehearsal ? 0 : 30),
     );
     _selectedTransport.clear();
     _noTaboosConfirmed = false;
     _tabooController.clear();
     _interestController.clear();
-    _budgetController.text = '80';
+    _budgetController.text = isRehearsal ? '' : '80';
     _draftTouched = false;
     _restoredPreferencePayload = {};
     _mustVisit.clear();
@@ -1435,6 +1481,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     });
     try {
       final identity = await operation();
+      if (!mounted) return;
+      _resetEntryFields();
       _identity = identity;
       _pendingOperation = null;
       _tab = 0;
@@ -1457,13 +1505,15 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
   }
 
   Future<void> _retryPendingOperation() async {
-    if (_store == null || _busy) return;
+    if (_store == null || _busy || _server.isEmpty) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       _identity = await _repository.retryPendingOperation();
+      if (!mounted) return;
+      _resetEntryFields();
       _pendingOperation = null;
       _resetPreferenceDraft();
       await _refresh(showSpinner: false);
@@ -1477,7 +1527,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
 
   Future<void> _refresh({bool showSpinner = true}) async {
     final identity = _identity;
-    if (!mounted || _store == null || identity == null || _refreshing) return;
+    if (!mounted || _store == null || identity == null || _refreshing || _server.isEmpty) return;
     if (mounted) {
       setState(() {
         _refreshing = true;
@@ -1685,7 +1735,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
       _mustVisit.text =
           _displayTags((data['must_visit_tags'] as List? ?? []).cast<String>());
       _restoredPreferencePayload = data;
-      _questions = result.questions;
+      _questions = result._prompts;
       _draftTouched = true;
       _notice = '已填入草稿，核对后请手动提交。';
       _error = null;
@@ -1806,7 +1856,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
       commonEnd: snap.summary?.commonWindows.isNotEmpty == true
           ? snap.summary!.commonWindows.first.end
           : null,
-      commonTransports: snap.summary?.commonTransports ?? const <String>[],
+      commonTransports: snap.summary?.commonTransports,
       minBudgetCents: snap.summary?.minimumBudgetCents,
       myInterests: _parseTags(_interestController.text),
       myTaboos: _parseTags(_tabooController.text),
@@ -1841,7 +1891,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     if (snapshot.submittedCount != snapshot.requiredCount) {
       if (_unlimitedMembers) {
         _regenerateAutoCandidates(
-          reason: '本机预演：按当前 ${snapshot.members.length} 位成员的汇总条件生成参考方案',
+          reason: '已更新本机参考方案，尚未发布到房间。',
         );
         return;
       }
@@ -2069,12 +2119,20 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     await _OnlineRoomLocalExtras.saveMessages(identity.roomId, _messages);
   }
 
+  void _resetEntryFields() {
+    _displayNameController.clear();
+    _inviteController.clear();
+    _roomNameController.text = _defaultRoomName;
+    _joiningMode = false;
+  }
+
   Future<void> _forgetIdentity() async {
     final accepted = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
+            scrollable: true,
             title: const Text('清除本机房间身份？'),
-            content: const Text('这只会清除本机保存的房间凭证，不会从服务器删除成员，也不会释放房间名额。'),
+            content: const Text('将清除本机的当前身份、填写内容、这间房的本地留言、应急记录和设置。保留服务地址与其他房间的数据。服务器仍保留成员，不会释放名额。'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -2088,12 +2146,39 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
           ),
         ) ??
         false;
-    if (!accepted || _store == null || !mounted) return;
+    if (!accepted || _store == null || !mounted || _busy || _refreshing) return;
     _toggleAutoSync(false);
-    await _store!.clearIdentity();
-    await _store!.clearPendingOperation();
+    setState(() => _busy = true);
+    try {
+      await _store!.clearPendingOperation();
+      await _store!.clearIdentity();
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = '本机信息未完全清除，请重试后再交给他人。';
+        });
+      }
+      return;
+    }
     if (!mounted) return;
+    FocusScope.of(context).unfocus();
     setState(() {
+      _busy = false;
+      _resetEntryFields();
+      _tripDate = RoomTime.toWallTime(DateTime.now());
+      _messageController.clear();
+      _messageTopic = '时间协商';
+      _checklistController.clear();
+      _checklist
+        ..clear()
+        ..addAll(_defaultChecklist);
+      _candidateFilter = _OnlineCandidateFilter.all;
+      _candidateSort = _OnlineCandidateSort.original;
+      _autoGenerateCandidates = true;
+      _selectedScenario = EmergencyScenario.rain;
+      _contingencyBaseCandidateId = null;
+      _contingencyBumpCount = 0;
       _identity = null;
       _snapshot = null;
       _pendingOperation = null;
@@ -2179,9 +2264,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
       return true;
     }
     final candidates = _effectiveCandidates(snap);
-    if (candidates.isNotEmpty &&
-        candidates.every(
-            (c) => (c['rule_result'] as Map?)?['status'] != 'feasible')) {
+    if (candidates.any((c) => _needsAttention(c['rule_result']))) {
       return true;
     }
     if (snap.candidateBatch != null &&
@@ -2302,7 +2385,16 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                                 const SizedBox(height: 10),
                               ],
                               _onlineWelcomeBanner(),
-                              if (_server != _defaultApiBase)
+                              if (_server.isEmpty && _pendingOperation == null) ...[
+                                const SizedBox(height: 12),
+                                const Text('第七周测试版 · 首次使用请先设置本场服务。', style: _factLabel),
+                                const SizedBox(height: 6),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.settings_outlined),
+                                  label: const Text('设置本场服务'),
+                                  onPressed: _busy ? null : _chooseServer,
+                                ),
+                              ] else if (_server.isNotEmpty)
                                 Text('当前服务  $_server', style: _factLabel),
                               const SizedBox(height: 12),
                               if (_pendingOperation != null) _pendingCard(),
@@ -2360,6 +2452,24 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     );
   }
 
+  String _emptyCandidateNotice(RoomSnapshot? snap, RoomIdentity identity) {
+    if (snap == null) return '请先在房间页刷新最新快照。';
+    final batch = snap.candidateBatch;
+    if (batch != null) {
+      return batch.summaryMessage ?? '本批没有可用路线，请发起人退回收集并核对偏好和日期。';
+    }
+    final progress = '${snap.submittedCount}/${snap.requiredCount} 位成员已提交偏好';
+    if (snap.submittedCount == snap.requiredCount) {
+      return identity.role == 'organizer'
+          ? '$progress。生成候选方案后，全组可见并可投票。'
+          : '$progress。等待发起人生成共享候选方案。';
+    }
+    if (_unlimitedMembers && identity.role == 'organizer') {
+      return '$progress。目前只能生成本机预演，全员提交后才能发布共享候选。';
+    }
+    return '$progress。全员提交后由发起人生成共享候选。';
+  }
+
   Widget _buildCandidatesTab() {
     final snap = _snapshot;
     final identity = _identity!;
@@ -2389,18 +2499,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               ),
               const SizedBox(height: 6),
               Text(
-                snap == null
-                    ? '请先在房间页刷新最新快照。'
-                    : snap.candidateBatch != null
-                        ? snap.candidateBatch!.summaryMessage ??
-                            '本批没有可用路线，请发起人退回收集并核对偏好和日期。'
-                        : _unlimitedMembers
-                            ? '本机预演模式下，保存或修改偏好后可为当前 ${snap.members.length} 位成员生成参考方案。'
-                            : snap.submittedCount < snap.requiredCount
-                                ? '当前 ${snap.submittedCount}/${snap.requiredCount} 位成员已提交偏好，全员提交后由发起人点击「生成候选方案」。'
-                                : identity.role == 'organizer'
-                                    ? '所有成员已提交偏好，可立即生成候选方案。'
-                                    : '所有成员已提交偏好，等待发起人生成候选方案。',
+                _emptyCandidateNotice(snap, identity),
                 style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
               ),
               const SizedBox(height: 14),
@@ -2418,7 +2517,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                 FilledButton.icon(
                   onPressed: _blocked ? null : _publishCandidates,
                   icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text('生成候选方案'),
+                  label: Text(snap.submittedCount == snap.requiredCount
+                      ? '生成候选方案'
+                      : '生成本机预演'),
                 )
               else
                 OutlinedButton.icon(
@@ -2451,6 +2552,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     CandidateScore scoreFor(Map<String, dynamic> c) =>
         PlanScoring.scoreOnlineCandidate(
           candidate: c,
+          viewerMemberId: usingServerBatch ? snap.viewerMemberId : null,
           myInterests: myInterests,
           myBudgetCents: myBudgetCents,
           commonTransports: commonTransports,
@@ -2545,7 +2647,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                 Text(batch.summaryMessage!, style: _factLabel),
               const SizedBox(height: 10),
             ] else
-              const _MessageCard('本机预演 · 投票和选定仅在这台设备生效。成员到齐后由房主生成共享候选。'),
+              _MessageCard('本机预演 · ${snap.submittedCount}/${snap.requiredCount} 位成员已提交偏好。'
+                  '投票和选定仅在这台设备生效。全员提交后由发起人生成共享候选。'),
             if (_autoGenBanner != null) ...[
               AppCard(
                 backgroundColor: AppColors.warmSoft,
@@ -2599,8 +2702,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                                       ? '当前最高票：${_candidateName(snap, tally.winnerId!)}（${tally.topVotes} 票）'
                                       : tally.isTie
                                           ? '当前平票（${tally.topVotes} 票），请投票或由房主定案'
-                                          : (batch?.summaryMessage ??
-                                              '系统已评分，请每人投票选出最终方案'),
+                                          : usingServerBatch
+                                              ? '请为可行的共享方案投票'
+                                              : '本机预演，投票不会提交到房间',
                           style: const TextStyle(
                             color: AppColors.ink,
                             fontSize: 12.5,
@@ -2665,7 +2769,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
-                        '当前方案存在约束冲突，可查看成员明细并在协商页沟通妥协。',
+                        '有候选存在冲突或缺项，请在方案下方或协商页查看详情。',
                         style: TextStyle(
                           color: AppColors.coralDark,
                           fontSize: 12,
@@ -2710,22 +2814,22 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                 PopupMenuButton<_OnlineCandidateSort>(
                   initialValue: _candidateSort,
                   onSelected: (v) => setState(() => _candidateSort = v),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
                       value: _OnlineCandidateSort.scoreDesc,
-                      child: Text('系统评分最高'),
+                      child: Text('我的匹配分优先'),
                     ),
-                    PopupMenuItem(
+                    const PopupMenuItem(
                       value: _OnlineCandidateSort.votesDesc,
                       child: Text('投票最多优先'),
                     ),
-                    PopupMenuItem(
+                    const PopupMenuItem(
                       value: _OnlineCandidateSort.costAsc,
                       child: Text('人均费用最低'),
                     ),
                     PopupMenuItem(
                       value: _OnlineCandidateSort.original,
-                      child: Text('默认排序'),
+                      child: Text(usingServerBatch ? '共享顺序' : '默认排序'),
                     ),
                   ],
                   child: Container(
@@ -2749,10 +2853,11 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                         const SizedBox(width: 4),
                         Text(
                           switch (_candidateSort) {
-                            _OnlineCandidateSort.scoreDesc => '系统评分',
+                            _OnlineCandidateSort.scoreDesc => '我的匹配',
                             _OnlineCandidateSort.votesDesc => '票数优先',
                             _OnlineCandidateSort.costAsc => '费用最低',
-                            _OnlineCandidateSort.original => '默认排序',
+                            _OnlineCandidateSort.original =>
+                              usingServerBatch ? '共享顺序' : '默认排序',
                           },
                           style: const TextStyle(
                             fontSize: 11,
@@ -2806,10 +2911,17 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               final result = candidate['rule_result'];
               final status =
                   result is Map ? result['status']?.toString() : null;
-              final ruleMsg =
-                  result is Map ? result['message']?.toString() : null;
+              final ruleMsg = _ruleNotice(result, snap.members);
               final feasible = status == 'feasible';
               final score = scoreFor(candidate);
+              final coverageNote = switch (score.viewerInterestHit) {
+                true => '个人兴趣已命中',
+                false => '个人兴趣未命中',
+                null => '下方费用按成员分摊',
+              };
+              final explanation = !usingServerBatch && feasible
+                  ? '本机预演，未核验全组条件'
+                  : score.summary;
               final voteCnt = counts[id] ?? 0;
               final isMyVote = usingServerBatch
                   ? voting?.myCandidateId == id
@@ -2923,7 +3035,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  '本机评分 · 冲突消减 ${score.conflictScore}/50 · 相似契合 ${score.similarityScore}/35 · 稳健 ${score.resilienceScore}/15  (${score.summary})',
+                                  '本机评分 · 冲突消减 ${score.conflictScore}/50 · 相似契合 ${score.similarityScore}/35 · 稳健 ${score.resilienceScore}/15  ($explanation)',
                                   style: const TextStyle(
                                     color: AppColors.muted,
                                     fontSize: 11,
@@ -2933,7 +3045,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                               if (usingServerBatch &&
                                   candidate['score']?['group_score'] is num)
                                 Text(
-                                    '服务端群体覆盖 ${((candidate['score']['group_score'] as num) * 100).toStringAsFixed(1)}% · 下方费用按成员分摊',
+                                    '服务端群体覆盖 ${((candidate['score']['group_score'] as num) * 100).toStringAsFixed(1)}% · $coverageNote',
                                     style: _factLabel),
                               if (window is Map &&
                                   window['start'] != null &&
@@ -3137,9 +3249,13 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                                     label: Text('确认 ${selectedPlan!.version}'),
                                   )
                                 else
-                                  const Text(
-                                    '你已确认当前版本，等待其他成员完成确认。',
-                                    style: TextStyle(
+                                  Text(
+                                    lockedPlan == null
+                                        ? '你已确认当前版本，等待其他成员完成确认。'
+                                        : isOrganizer
+                                            ? '全员已确认 ${lockedPlan.version}，请到「变更」页开始行程。'
+                                            : '全员已确认 ${lockedPlan.version}，等待发起人开始行程。',
+                                    style: const TextStyle(
                                       color: AppColors.success,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -3800,6 +3916,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     final snap = _snapshot;
     final identity = _identity!;
     final diagnostics = <String>[];
+    final waitingForSummary = snap != null &&
+        snap.phase == 'collecting' &&
+        snap.summary == null &&
+        snap.candidateBatch == null;
     if (snap?.summary != null) {
       if (snap!.summary!.commonWindows.isEmpty) {
         diagnostics.add('共同可用时间为空：成员起止时间未重叠，建议在留言区协商延长窗口。');
@@ -3810,10 +3930,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     }
     if (snap != null) {
       for (final c in _effectiveCandidates(snap)) {
-        final r = c['rule_result'];
-        if (r is Map && r['status'] == 'infeasible' && r['message'] != null) {
+        final reason = _ruleNotice(c['rule_result'], snap.members);
+        if (reason != null) {
           diagnostics.add(
-            '方案「${c['display_name'] ?? c['candidate_id']}」冲突：${r['message']}',
+            '方案「${c['display_name'] ?? c['candidate_id']}」\n$reason',
           );
         }
       }
@@ -3844,7 +3964,12 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                   ),
                 ),
                 const SizedBox(height: 6),
-                if (diagnostics.isEmpty)
+                if (waitingForSummary)
+                  const Text(
+                    '尚未汇总全组偏好。本机预演仅供参考，请以正式发布的候选为准。',
+                    style: TextStyle(color: AppColors.inkSoft, fontSize: 12),
+                  ),
+                if (diagnostics.isEmpty && !waitingForSummary)
                   const Text(
                     '目前无硬冲突，你可在此查看本机已填偏好并与成员沟通细节。',
                     style: TextStyle(color: AppColors.inkSoft, fontSize: 12),
@@ -4198,7 +4323,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                   child: const Text('使用团队演练日期 · 2026-12-05')),
               FilledButton.icon(
                 onPressed:
-                    _busy || _pendingOperation != null ? null : _createRoom,
+                    _busy || _server.isEmpty || _pendingOperation != null ? null : _createRoom,
                 icon: const Icon(Icons.add_home_work_outlined),
                 label: const Text('创建房间'),
               ),
@@ -4217,7 +4342,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed:
-                    _busy || _pendingOperation != null ? null : _joinRoom,
+                    _busy || _server.isEmpty || _pendingOperation != null ? null : _joinRoom,
                 icon: const Icon(Icons.group_add_outlined),
                 label: const Text('输入邀请码加入'),
               ),
@@ -4277,6 +4402,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                           await _store!.clearPendingOperation();
                           if (mounted) {
                             setState(() {
+                              _resetEntryFields();
+                              _tripDate = RoomTime.toWallTime(DateTime.now());
                               _pendingOperation = null;
                               _error = null;
                             });
@@ -4399,11 +4526,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                   TextButton(
                     onPressed: () async {
                       final text =
-                          '来「${snapshot?.roomName ?? '同行计划'}」一起规划行程吧！打开同行计划 App，输入邀请码：${identity.inviteCode!}'
-                          '${_server == _defaultApiBase ? "" : "\n请先在房间右上角的设置中填写：$_server"}';
+                          '请打开「同行计划·测试」，向主持人核对本场服务后，输入邀请码：${identity.inviteCode!}';
                       await Clipboard.setData(ClipboardData(text: text));
                       if (mounted) {
-                        setState(() => _notice = '已复制邀请文案，可直接粘贴到微信群。');
+                        setState(() => _notice = '邀请文案已复制，请只发给本组成员。');
                       }
                     },
                     style: TextButton.styleFrom(
@@ -4465,7 +4591,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const _OnlineSectionTitle('房间候选方案'),
+                  _OnlineSectionTitle(snapshot.candidateBatch == null
+                      ? '本机预演方案'
+                      : '房间候选方案'),
                   const Spacer(),
                   TextButton(
                     onPressed: () => setState(() => _tab = 1),
@@ -4489,7 +4617,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                       ? null
                       : _publishCandidates,
                   icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text('生成候选方案'),
+                  label: Text(_unlimitedMembers &&
+                          snapshot.submittedCount != snapshot.requiredCount
+                      ? '生成本机预演'
+                      : '生成候选方案'),
                 ),
               ),
               if (!_unlimitedMembers &&
@@ -4595,8 +4726,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
             icon: const Icon(Icons.auto_awesome_outlined),
             label: const Text('用一句话填写偏好'),
           ),
-          for (final q in _questions)
-            Text(q, style: const TextStyle(color: AppColors.amber)),
+          ..._draftHints(_DraftField.general),
           const SizedBox(height: 8),
           if (snapshot?.tripDate == '2026-12-05')
             TextButton.icon(
@@ -4612,7 +4742,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               Expanded(child: _timeButton('最晚返程', _endAt, false)),
             ],
           ),
+          ..._draftHints(_DraftField.time),
           const SizedBox(height: 13),
+          ..._draftHints(_DraftField.budget),
           TextField(
             key: const Key('online-budget'),
             controller: _budgetController,
@@ -4645,6 +4777,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
           ),
           const SizedBox(height: 13),
           const _OnlineSectionTitle('可接受的交通方式'),
+          ..._draftHints(_DraftField.transport),
           const SizedBox(height: 5),
           Wrap(
             spacing: 7,
@@ -4666,6 +4799,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
           ),
           const SizedBox(height: 11),
           const _OnlineSectionTitle('不想去的地点'),
+          ..._draftHints(_DraftField.taboo),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -4705,6 +4839,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
             ),
           ],
           const SizedBox(height: 11),
+          ..._draftHints(_DraftField.interest),
           TextField(
             controller: _interestController,
             onChanged: (_) => _draftTouched = true,
@@ -4730,6 +4865,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                 .toList(),
           ),
           const SizedBox(height: 14),
+          ..._draftHints(_DraftField.mustVisit),
           TextField(
               controller: _mustVisit,
               onChanged: (_) => _draftTouched = true,
@@ -4748,6 +4884,24 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
         ],
       ),
     );
+  }
+
+  Iterable<Widget> _draftHints(_DraftField field) sync* {
+    for (final question in _questions) {
+      final isStart = question.field == _DraftField.start;
+      final isEnd = question.field == _DraftField.end;
+      if (field == _DraftField.time && (isStart || isEnd)) {
+        yield TextButton.icon(
+          onPressed: _blocked ? null : () => _chooseRoomTime(isStart),
+          icon: const Icon(Icons.edit_calendar_outlined),
+          label: Text(question.text),
+          style: TextButton.styleFrom(alignment: Alignment.centerLeft),
+        );
+      } else if (question.field == field) {
+        yield Text(question.text,
+            style: const TextStyle(color: AppColors.amber));
+      }
+    }
   }
 
   Widget _timeButton(String label, DateTime? value, bool isStart) =>

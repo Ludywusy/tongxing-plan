@@ -8,18 +8,20 @@ import 'package:tongxing_plan/online_room.dart';
 
 const _repo = String.fromEnvironment('ROOM_REPO_ROOT');
 const _python = String.fromEnvironment('ROOM_PYTHON');
+const _publicBase = String.fromEnvironment('ROOM_PUBLIC_BASE');
 
 void main() {
   test(
     'public HTTPS service supports a four-client journey with model drafts',
     () async {
+      final base = RoomApiClient.normalizeBaseUrl(_publicBase);
+      expect(Uri.parse(base).scheme, 'https');
       final transports = List.generate(4, (_) => http.Client());
 
       try {
         final clients = [
           for (final transport in transports)
-            RoomApiClient(
-                client: transport, baseUrl: 'https://47.93.182.71/api/v0.1')
+            RoomApiClient(client: transport, baseUrl: base)
         ];
         for (final event in ['feasible', 'closure', 'delay']) {
           final nonce = DateTime.now().microsecondsSinceEpoch.toString();
@@ -41,7 +43,9 @@ void main() {
         }
       }
     },
-    skip: _repo.isEmpty || !const bool.fromEnvironment('ROOM_PUBLIC_TEST'),
+    skip: _repo.isEmpty ||
+        _publicBase.isEmpty ||
+        !const bool.fromEnvironment('ROOM_PUBLIC_TEST'),
     timeout: const Timeout(Duration(minutes: 4)),
   );
   test(

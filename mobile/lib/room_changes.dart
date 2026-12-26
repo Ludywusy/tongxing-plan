@@ -2,6 +2,70 @@ part of 'online_room.dart';
 
 const _eventNames = {'rain': '降雨', 'closure': '闭馆', 'delay': '交通延误'};
 
+// Resolve only a matching segment. A later plan may no longer contain
+// the original leg, so never substitute a neighbouring stop by index.
+String _eventReason(JsonMap change, JsonMap? plan) {
+  final event = change['event'] as JsonMap?;
+  final reason = change['reason'] as String;
+  if (event?['type'] != 'delay') return reason;
+  final code = event?['segment_id'];
+  if (code is! String || code.isEmpty || !reason.startsWith('$code ')) {
+    return reason;
+  }
+  final matches = plan == null
+      ? <JsonMap>[]
+      : _timeline(plan)
+          .where((r) => r['kind'] == 'transit' && r['segment_id'] == code)
+          .toList();
+  final segment = matches.length == 1 ? matches.single : null;
+  final name = segment?['display_name'];
+  final mode = segment?['mode'] ?? segment?['transport'];
+  final label = name is String && name.trim().isNotEmpty
+      ? [
+          if (mode is String && mode.isNotEmpty) transportDisplayName(mode),
+          name.trim()
+        ].join(' · ')
+      : '所选路段';
+  return '$label ${reason.substring(code.length + 1)}';
+}
+
+String? _eventWhen(JsonMap event) {
+  final source = event['source'];
+  final window = event['window'];
+  final mock = source is JsonMap && source['type'] == 'simulated';
+  final received = source is JsonMap ? source['retrieved_at'] : null;
+  final start = window is JsonMap ? window['start'] : null;
+  final end = window is JsonMap ? window['end'] : null;
+  final parts = <String>[];
+  if (received is String) {
+    try {
+      parts.add(
+          '${mock ? "模拟消息" : "消息"} · ${RoomTime.format(RoomTime.parse(received))} 收到');
+    } on FormatException {
+      // Old events may have no timezone. Do not use the device's clock.
+    }
+  }
+  if (start is String && end is String) {
+    try {
+      final first = RoomTime.parse(start);
+      final last = RoomTime.parse(end);
+      if (last.isAfter(first)) {
+        final s = RoomTime.toWallTime(first);
+        final t = RoomTime.toWallTime(last);
+        final sameDay =
+            s.year == t.year && s.month == t.month && s.day == t.day;
+        parts.add(
+            '影响 ${sameDay ? _clock(start) : RoomTime.format(first)}–${sameDay ? _clock(end) : RoomTime.format(last)}');
+      }
+    } on FormatException {
+      // The reason can still be displayed without a usable event window.
+    }
+  }
+  if (parts.isEmpty) return mock ? '模拟消息 · 时间未提供' : null;
+  if (mock && !parts.first.startsWith('模拟')) parts.insert(0, '模拟消息');
+  return '${parts.join(" · ")}（北京时间）';
+}
+
 Future<void> _previewChange(
   BuildContext context,
   JsonMap plan,
@@ -24,7 +88,7 @@ Future<void> _previewChange(
         builder: (dialog) => AlertDialog(
           scrollable: true,
           title: const Text('保留原行程'),
-          content: Text(preview['reason']),
+          content: Text(_eventReason({...preview, 'event': event}, plan)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
@@ -266,6 +330,11 @@ class _PendingChange extends StatelessWidget {
     final owner = snapshot.viewerMemberId == snapshot.organizerMemberId;
     final active = snapshot.execution!.active;
     final modified = (pending['changed_node_ids'] as List).toSet();
+    final affected =
+        (pending['affected_node_ids'] as List? ?? const []).toSet();
+    final related =
+        (pending['dependent_node_ids'] as List? ?? const []).toSet();
+    final when = _eventWhen(pending['event'] as JsonMap);
     final oldNodes = (active['nodes'] as List).cast<JsonMap>();
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 12),
@@ -282,7 +351,11 @@ class _PendingChange extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
-          Text(pending['reason']),
+          Text(_eventReason(pending, active)),
+          if (when != null) ...[
+            const SizedBox(height: 4),
+            Text(when, style: _factLabel),
+          ],
           if (suggestion != null) ...[
             const Divider(),
             Text(
@@ -304,7 +377,13 @@ class _PendingChange extends StatelessWidget {
               children: [
                 for (final node in oldNodes)
                   _FactRow(
-                    label: modified.contains(node['node_id']) ? '调整' : '保留',
+                    label: !modified.contains(node['node_id'])
+                        ? '保留'
+                        : affected.contains(node['node_id'])
+                            ? '直接影响'
+                            : related.contains(node['node_id'])
+                                ? '连带调整'
+                                : '调整',
                     value: node['display_name'] ?? node['node_id'],
                   ),
                 const Divider(),
@@ -363,7 +442,8 @@ class _ChangeHistory extends StatelessWidget {
             subtitle: Text(
               [
                 '${names[row["decided_by"]]} · ${RoomTime.format(RoomTime.parse(row["decided_at"]))}',
-                row['reason'],
+                _eventReason(row, snapshot.execution?.active),
+                if (_eventWhen(row['event'] as JsonMap) case final info?) info,
                 if (row['previous_confirmation']?['mode'] ==
                     'member_confirmation')
                   '原版确认　${(row["previous_confirmation"]["confirmed_member_ids"] as List).map((id) => names[id] ?? id).join("、")}',

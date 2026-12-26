@@ -1,10 +1,68 @@
 part of 'online_room.dart';
 
+enum _DraftField {
+  general,
+  time,
+  start,
+  end,
+  budget,
+  transport,
+  taboo,
+  interest,
+  mustVisit
+}
+
+typedef _DraftQuestion = ({_DraftField field, String text});
+
+// A time issue may refer to an interval which was withheld from the draft.
+// Keep the original ordinal, not the index of a filtered or selected window.
+_DraftQuestion _draftQuestion(JsonMap issue) {
+  final pointer = issue['field']?.toString() ?? '';
+  final parts = pointer.split('/');
+  final key = parts.length >= 3 && parts[0].isEmpty && parts[1] == 'fields'
+      ? parts[2]
+      : '';
+  var field = switch (key) {
+    'available_windows' => _DraftField.time,
+    'budget_cap' || 'budget_basis' => _DraftField.budget,
+    'allowed_transport' => _DraftField.transport,
+    'taboo_tags' => _DraftField.taboo,
+    'interest_tags' => _DraftField.interest,
+    'must_visit_tags' => _DraftField.mustVisit,
+    _ => _DraftField.general,
+  };
+  String? label;
+  if (field == _DraftField.time &&
+      parts.length == 6 &&
+      parts[3] == 'value' &&
+      RegExp(r'^(0|[1-9][0-9]{0,5})$').hasMatch(parts[4]) &&
+      (parts[5] == 'start' || parts[5] == 'end')) {
+    final index = int.parse(parts[4]) + 1;
+    final start = parts[5] == 'start';
+    field = start ? _DraftField.start : _DraftField.end;
+    label = start ? '第 $index 段开始时间（最早出发）' : '第 $index 段结束时间（最晚返程）';
+  }
+  final text = [
+    if (label != null) label,
+    issue['question'],
+    if (issue['evidence'] case final String evidence) '原文：$evidence',
+    if (field == _DraftField.transport) '请重新勾选你接受的交通方式。',
+    if (issue['options'] case final List options when options.isNotEmpty)
+      options
+          .map((v) => field == _DraftField.transport
+              ? transportDisplayName(v.toString())
+              : v.toString())
+          .join('、'),
+  ].join('　');
+  return (field: field, text: text);
+}
+
 /// A draft is private to the requesting member and collection round.
 class PreferenceDraft {
-  PreferenceDraft._(this.values, this.questions, this.mock);
+  PreferenceDraft._(this.values, this._prompts, this.mock);
   final JsonMap values;
-  final List<String> questions;
+  final List<_DraftQuestion> _prompts;
+  List<String> get questions => [for (final q in _prompts) q.text];
   final bool mock;
 
   factory PreferenceDraft.fromResponse(JsonMap json, RoomSnapshot room) {
@@ -30,23 +88,7 @@ class PreferenceDraft {
     }
     return PreferenceDraft._(
         values,
-        [
-          for (final issue in (json['issues'] as List).cast<JsonMap>())
-            [
-              issue['question'],
-              if (issue['evidence'] case final String evidence) '原文：$evidence',
-              if (issue['field']
-                      ?.toString()
-                      .startsWith('/fields/allowed_transport') ==
-                  true)
-                '请重新勾选你接受的交通方式。',
-              if (issue['options'] is List &&
-                  (issue['options'] as List).isNotEmpty)
-                (issue['options'] as List)
-                    .map((v) => transportDisplayName(v.toString()))
-                    .join('、'),
-            ].join('　'),
-        ],
+        (json['issues'] as List).cast<JsonMap>().map(_draftQuestion).toList(),
         json['extraction']['mode'] == 'mock');
   }
 }
@@ -193,7 +235,7 @@ class _DraftDialogState extends State<_DraftDialog> {
                   if (windows.isNotEmpty)
                     'available_windows': [windows[windowIndex]],
                 },
-                draft!.questions,
+                draft!._prompts,
                 draft!.mock,
               ),
             ),

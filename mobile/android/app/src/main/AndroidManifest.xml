@@ -3,11 +3,11 @@
     <application
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
-        android:label="同行计划"
+        android:label="同行计划·测试"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
-            android:name=".MainActivity"
+            android:name="cn.edu.lzu.tongxing_plan.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""

@@ -190,7 +190,7 @@ void main() {
       (images.single.image as AssetImage).assetName,
       'assets/app-icon.png',
     );
-    expect(find.text('v2.0'), findsOneWidget);
+    expect(find.text('测试 $fieldBuildVersion'), findsOneWidget);
     expect(find.text('快捷入口'), findsOneWidget);
     expect(find.text('当前离线样例概览'), findsOneWidget);
     expect(find.text('开始计划'), findsOneWidget);
@@ -199,7 +199,7 @@ void main() {
   testWidgets('OnlineRoomPage supports 4-tab voting, selection, confirmation, contingency & negotiation', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'room.server.v101': 'http://localhost:8000/api/v0.1'});
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final store = await SharedPreferencesRoomIdentityStore.create();
@@ -349,7 +349,7 @@ void main() {
     testWidgets('creates room in unlimited-member mode without altering strict create schema', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'room.server.v101': 'http://localhost:8000/api/v0.1'});
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = await SharedPreferencesRoomIdentityStore.create();
@@ -427,7 +427,7 @@ void main() {
     testWidgets('auto-regenerates candidates on local save AND remote preference_revision bump', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'room.server.v101': 'http://localhost:8000/api/v0.1'});
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = await SharedPreferencesRoomIdentityStore.create();
