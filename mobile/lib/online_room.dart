@@ -1165,7 +1165,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
 
   // Candidate UI state
   _OnlineCandidateFilter _candidateFilter = _OnlineCandidateFilter.all;
-  _OnlineCandidateSort _candidateSort = _OnlineCandidateSort.scoreDesc;
+  _OnlineCandidateSort _candidateSort = _OnlineCandidateSort.original;
   final Set<String> _expandedCandidateIds = {};
 
   // Unlimited-capacity & auto-regeneration state (v1.0)
@@ -2174,7 +2174,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
         ..clear()
         ..addAll(_defaultChecklist);
       _candidateFilter = _OnlineCandidateFilter.all;
-      _candidateSort = _OnlineCandidateSort.scoreDesc;
+      _candidateSort = _OnlineCandidateSort.original;
       _autoGenerateCandidates = true;
       _selectedScenario = EmergencyScenario.rain;
       _contingencyBaseCandidateId = null;
@@ -2552,6 +2552,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     CandidateScore scoreFor(Map<String, dynamic> c) =>
         PlanScoring.scoreOnlineCandidate(
           candidate: c,
+          viewerMemberId: usingServerBatch ? snap.viewerMemberId : null,
           myInterests: myInterests,
           myBudgetCents: myBudgetCents,
           commonTransports: commonTransports,
@@ -2813,22 +2814,22 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                 PopupMenuButton<_OnlineCandidateSort>(
                   initialValue: _candidateSort,
                   onSelected: (v) => setState(() => _candidateSort = v),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
                       value: _OnlineCandidateSort.scoreDesc,
-                      child: Text('系统评分最高'),
+                      child: Text('我的匹配分优先'),
                     ),
-                    PopupMenuItem(
+                    const PopupMenuItem(
                       value: _OnlineCandidateSort.votesDesc,
                       child: Text('投票最多优先'),
                     ),
-                    PopupMenuItem(
+                    const PopupMenuItem(
                       value: _OnlineCandidateSort.costAsc,
                       child: Text('人均费用最低'),
                     ),
                     PopupMenuItem(
                       value: _OnlineCandidateSort.original,
-                      child: Text('默认排序'),
+                      child: Text(usingServerBatch ? '共享顺序' : '默认排序'),
                     ),
                   ],
                   child: Container(
@@ -2852,10 +2853,11 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                         const SizedBox(width: 4),
                         Text(
                           switch (_candidateSort) {
-                            _OnlineCandidateSort.scoreDesc => '系统评分',
+                            _OnlineCandidateSort.scoreDesc => '我的匹配',
                             _OnlineCandidateSort.votesDesc => '票数优先',
                             _OnlineCandidateSort.costAsc => '费用最低',
-                            _OnlineCandidateSort.original => '默认排序',
+                            _OnlineCandidateSort.original =>
+                              usingServerBatch ? '共享顺序' : '默认排序',
                           },
                           style: const TextStyle(
                             fontSize: 11,
@@ -2912,6 +2914,11 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               final ruleMsg = _ruleNotice(result, snap.members);
               final feasible = status == 'feasible';
               final score = scoreFor(candidate);
+              final coverageNote = switch (score.viewerInterestHit) {
+                true => '个人兴趣已命中',
+                false => '个人兴趣未命中',
+                null => '下方费用按成员分摊',
+              };
               final explanation = !usingServerBatch && feasible
                   ? '本机预演，未核验全组条件'
                   : score.summary;
@@ -3038,7 +3045,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                               if (usingServerBatch &&
                                   candidate['score']?['group_score'] is num)
                                 Text(
-                                    '服务端群体覆盖 ${((candidate['score']['group_score'] as num) * 100).toStringAsFixed(1)}% · 下方费用按成员分摊',
+                                    '服务端群体覆盖 ${((candidate['score']['group_score'] as num) * 100).toStringAsFixed(1)}% · $coverageNote',
                                     style: _factLabel),
                               if (window is Map &&
                                   window['start'] != null &&

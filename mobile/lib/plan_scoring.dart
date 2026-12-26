@@ -54,6 +54,7 @@ class CandidateScore {
     required this.conflicts,
     required this.matchedMembers,
     required this.summary,
+    this.viewerInterestHit,
   });
 
   final int totalScore;
@@ -63,6 +64,9 @@ class CandidateScore {
   final List<RuleConflict> conflicts;
   final List<String> matchedMembers;
   final String summary;
+
+  /// Null for neutral scores and previews without a per-member service result.
+  final bool? viewerInterestHit;
 }
 
 class VoteTally {
@@ -350,6 +354,7 @@ class PlanScoring {
 
   static CandidateScore scoreOnlineCandidate({
     required Map<String, dynamic> candidate,
+    String? viewerMemberId,
     required List<String> myInterests,
     required int? myBudgetCents,
     required Set<String> commonTransports,
@@ -388,10 +393,29 @@ class PlanScoring {
         .whereType<String>()
         .toSet();
 
+    // A place can cover several interests, even when it has a single primary
+    // place_tag. Use only this viewer's result from the published batch.
+    final score = candidate['score'];
+    final members = score is Map ? score['members'] : null;
+    final viewer = members is Map && viewerMemberId != null
+        ? members[viewerMemberId]
+        : null;
+    final tags = viewer is Map ? viewer['matched_tags'] : null;
+    final neutral = viewer is Map && viewer['used_neutral_score'] == true;
     final matched = <String>[];
-    for (final interest in myInterests) {
-      if ((tagsByInterest[interest] ?? const <String>{}).any(placeTags.contains)) {
-        matched.add(interest);
+    bool? viewerInterestHit;
+    if (!neutral) {
+      if (tags is List && tags.every((t) => t is String && t.trim().isNotEmpty)) {
+        matched.addAll(tags.cast<String>());
+        viewerInterestHit = matched.isNotEmpty;
+      } else {
+        // A local preview or an older response may have only place tags.
+        for (final interest in myInterests) {
+          if (placeTags.contains(interest) ||
+              (tagsByInterest[interest]?.any(placeTags.contains) ?? false)) {
+            matched.add(interest);
+          }
+        }
       }
     }
 
@@ -410,11 +434,19 @@ class PlanScoring {
 
     final costs = candidate['cost_per_member'];
     if (costs is Map && myBudgetCents != null && costs.isNotEmpty) {
-      final firstCost = costs.values.whereType<int>().fold<int>(0, (a, b) => a > b ? a : b);
-      if (firstCost > 0 && firstCost <= myBudgetCents) {
-        simScore += 4;
-      } else if (firstCost > myBudgetCents) {
-        conflictScore = (conflictScore - 6).clamp(0, 50);
+      final own = viewerMemberId == null ? null : costs[viewerMemberId];
+      final first = costs.values.first;
+      final share = own is int
+          ? own
+          : first is int && costs.values.every((value) => value == first)
+              ? first
+              : null;
+      if (share != null && share > 0) {
+        if (share <= myBudgetCents) {
+          simScore += 4;
+        } else {
+          conflictScore = (conflictScore - 6).clamp(0, 50);
+        }
       }
     }
     simScore = simScore.clamp(0, 35);
@@ -437,6 +469,7 @@ class PlanScoring {
       conflicts: conflicts,
       matchedMembers: matched,
       summary: summary,
+      viewerInterestHit: viewerInterestHit,
     );
   }
 

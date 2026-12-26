@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tongxing_plan/app_theme.dart' show ScoreBadge;
 import 'package:tongxing_plan/online_room.dart';
+import 'package:tongxing_plan/plan_scoring.dart' show CandidateScore, PlanScoring;
 
 Map<String, dynamic> _budget(String who, int actual, int cap) => {
       'rule_id': 'R-BUD-01',
@@ -23,6 +25,7 @@ Future<void> _open(
   bool localPreview = false,
   bool locked = false,
   bool emptyTransports = false,
+  bool personalCoverage = false,
   String names = '甲乙丙丁',
   void Function(Map<String, dynamic>)? onSave,
 }) async {
@@ -50,6 +53,18 @@ Future<void> _open(
     'member_token': 'test-only',
   }, tripDate: '2026-12-05'));
 
+  Map<String, dynamic> coverage(String skipped) => {
+        'group_score': .75,
+        'members': {
+          for (final member in members)
+            member['member_id']!: {
+              'matched_tags': member['member_id'] == skipped
+                  ? <String>[]
+                  : [member['member_id'] == 'm01' ? 'theme_park' : 'library'],
+              'used_neutral_score': false,
+            }
+        },
+      };
   final snapshot = {
     'room_id': 'synthetic-room',
     'room_name': '合成行程',
@@ -82,11 +97,13 @@ Future<void> _open(
         {
           'candidate_id': 'library',
           'display_name': '图书馆',
+          if (personalCoverage) 'score': coverage('m01'),
           'rule_result': {'status': 'feasible'},
         },
         {
           'candidate_id': 'water',
           'display_name': '水车博览园 → 中山桥',
+          if (personalCoverage) 'score': coverage('m02'),
           'rule_result': rule,
         },
       ],
@@ -138,6 +155,129 @@ Future<void> _tap(WidgetTester t, String label) async {
 }
 
 void main() {
+  CandidateScore personal({
+    Object? member,
+    Map<String, int> costs = const {},
+    List<String> interests = const ['landmark'],
+    String? viewer = 'm01',
+  }) {
+    return PlanScoring.scoreOnlineCandidate(
+      candidate: {
+        'rule_result': {'status': 'feasible'},
+        'nodes': [
+          {'kind': 'activity', 'place_tag': 'landmark'},
+        ],
+        'score': {
+          'group_score': .75,
+          'members': {
+            if (member != null) 'm01': member,
+            'm02': {
+              'matched_tags': ['library'],
+            },
+          },
+        },
+        'cost_per_member': costs,
+      },
+      viewerMemberId: viewer,
+      myInterests: interests,
+      myBudgetCents: 999,
+      commonTransports: const {},
+      memberCount: 2,
+    );
+  }
+
+  test('a shared landmark covers outdoor via the viewer response', () {
+    final score = personal(member: {
+      'matched_tags': ['outdoor'],
+      'used_neutral_score': false,
+    }, interests: const ['outdoor']);
+    expect(score.viewerInterestHit, isTrue);
+    expect(score.matchedMembers, ['outdoor']);
+    expect(score.similarityScore, 26);
+  });
+
+  test('neutral and explicit empty results do not adopt draft interests', () {
+    final missing = personal(member: {'matched_tags': <String>[]});
+    expect(missing.viewerInterestHit, isFalse);
+    expect(missing.similarityScore, 16);
+    final neutral = personal(member: {
+      'matched_tags': <String>[],
+      'used_neutral_score': true,
+    });
+    expect(neutral.viewerInterestHit, isNull);
+    expect(neutral.similarityScore, 16);
+  });
+
+  test('missing or malformed viewer data never borrows another member', () {
+    for (final member in [null, 4, {'matched_tags': [null]}]) {
+      final score = personal(member: member, interests: const ['library']);
+      expect(score.viewerInterestHit, isNull);
+      expect(score.matchedMembers, isEmpty);
+      expect(score.similarityScore, 16);
+    }
+  });
+
+  test('score uses the current share including a one-cent split', () {
+    const split = {'m01': 999, 'm02': 1000};
+    final own = personal(costs: split);
+    final other = personal(costs: split, viewer: 'm02');
+    expect(own.conflictScore, 50);
+    expect(own.similarityScore, 30);
+    expect(other.conflictScore, 44);
+    expect(other.similarityScore, 26);
+    expect(personal(viewer: null, costs: split).conflictScore, 50);
+  });
+
+  for (final host in [true, false]) {
+    testWidgets('shared order and own interest score for host=$host',
+        (t) async {
+      await _open(t,
+          rule: {'status': 'feasible'},
+          organizer: host,
+          personalCoverage: true);
+      await _tap(t, '候选');
+
+      List<int> badges() => t
+          .widgetList<ScoreBadge>(find.byType(ScoreBadge))
+          .map((badge) => badge.score)
+          .toList();
+
+      expect(badges(), host ? [75, 85] : [85, 75]);
+      expect(find.textContaining('服务端群体覆盖 75.0%'), findsNWidgets(2));
+      expect(find.textContaining('个人兴趣已命中'), findsOneWidget);
+      expect(find.textContaining('个人兴趣未命中'), findsOneWidget);
+      expect(t.getTopLeft(find.text('图书馆')).dy,
+          lessThan(t.getTopLeft(find.text('水车博览园 → 中山桥')).dy));
+
+      await _tap(t, '共享顺序');
+      await _tap(t, '我的匹配分优先');
+      expect(badges(), [85, 75]);
+      await _tap(t, '我的匹配');
+      await _tap(t, '共享顺序');
+      expect(badges(), host ? [75, 85] : [85, 75]);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  test('online local fallback recognizes exact activity tags', () {
+    for (final interest in ['theme_park', 'library', 'landmark']) {
+      final score = PlanScoring.scoreOnlineCandidate(
+        candidate: {
+          'rule_result': {'status': 'feasible'},
+          'nodes': [
+            {'kind': 'activity', 'place_tag': interest},
+          ],
+        },
+        myInterests: [interest],
+        myBudgetCents: null,
+        commonTransports: const {},
+        memberCount: 4,
+      );
+      expect(score.matchedMembers, [interest]);
+      expect(score.similarityScore, 26);
+    }
+  });
+
   testWidgets(
       'mixed batch shows the same budget conflict in both tabs and blocks the water route',
       (t) async {
