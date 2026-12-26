@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tongxing_plan/main.dart' show fieldBuildVersion;
 import 'package:tongxing_plan/online_room.dart';
 
 const serverKey = 'room.server.v101';
@@ -75,6 +77,13 @@ bool enabled(WidgetTester t, String label) {
 }
 
 void main() {
+  test('visible build number matches the package source of truth', () {
+    final version = File('pubspec.yaml')
+        .readAsLinesSync()
+        .singleWhere((line) => line.startsWith('version: '));
+    expect(version.substring('version: '.length).trim(), fieldBuildVersion);
+  });
+
   testWidgets('no default host or enrollment before a service is chosen',
       (t) async {
     final requests = <String>[];

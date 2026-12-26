@@ -190,7 +190,7 @@ void main() {
       (images.single.image as AssetImage).assetName,
       'assets/app-icon.png',
     );
-    expect(find.text('v2.0'), findsOneWidget);
+    expect(find.text('测试 $fieldBuildVersion'), findsOneWidget);
     expect(find.text('快捷入口'), findsOneWidget);
     expect(find.text('当前离线样例概览'), findsOneWidget);
     expect(find.text('开始计划'), findsOneWidget);
