@@ -29,7 +29,10 @@ Future<void> tap(WidgetTester t, String caption) async {
 }
 
 Future<SharedPreferences> openPage(WidgetTester t, List<String> requests,
-    {bool storedAddress = false, bool storedIdentity = false}) async {
+    {bool storedAddress = false,
+    bool storedIdentity = false,
+    bool? enroll,
+    bool failEnrollment = false}) async {
   await t.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => t.binding.setSurfaceSize(null));
   SharedPreferences.setMockInitialValues(
@@ -47,6 +50,25 @@ Future<SharedPreferences> openPage(WidgetTester t, List<String> requests,
     requests.add(req.method);
     expect(req.url.host, 'localhost');
     expect(req.url.port, 8023);
+    final joiningMember = <String, dynamic>{
+      ...member,
+      'role': 'member',
+      'member_id': 'm02',
+      'display_name': '演练昵称'
+    };
+    if (req.method == 'POST' && enroll != null) {
+      expect(req.url.path.endsWith('/rooms/join'), enroll);
+      if (failEnrollment) throw http.ClientException('test connection lost');
+      return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'room_id': 'field-room',
+            'member': enroll ? joiningMember : member,
+            if (!enroll) 'invite_code': invite,
+            'member_token': 'synthetic-for-test',
+          })),
+          201,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+    }
     expect(req.method, 'GET');
     final json = {
       'room_id': 'field-room',
@@ -56,8 +78,8 @@ Future<SharedPreferences> openPage(WidgetTester t, List<String> requests,
       'phase': 'collecting',
       'capacity': 4,
       'organizer_member_id': 'm01',
-      'viewer_member_id': 'm01',
-      'members': [member],
+      'viewer_member_id': enroll == true ? 'm02' : 'm01',
+      'members': [member, if (enroll == true) joiningMember],
       'submission_progress': {'submitted_count': 0, 'required_count': 4},
     };
     return http.Response.bytes(utf8.encode(jsonEncode(json)), 200,
@@ -77,6 +99,91 @@ bool enabled(WidgetTester t, String label) {
 }
 
 void main() {
+  for (final join in [true, false]) {
+    testWidgets(
+        'forget clears the visible ${join ? "join" : "create"} form and hidden fields',
+        (t) async {
+      final requests = <String>[];
+      final prefs =
+          await openPage(t, requests, storedAddress: true, enroll: join);
+      Finder field(String label) => find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == label);
+      Future<void> enter(String label, String text) async {
+        await t.ensureVisible(field(label));
+        await t.enterText(field(label), text);
+        await t.pumpAndSettle();
+      }
+
+      await enter('你的显示名', '演练昵称');
+      await enter('房间名称', '上组的标题');
+      await tap(t, '我有邀请码');
+      await enter('邀请码', invite);
+      if (!join) await tap(t, '我要建房');
+      await tap(t, join ? '输入邀请码加入' : '创建房间');
+      expect(requests, ['POST', 'GET']);
+      expect(prefs.getString('room.identity.v1'), isNotNull);
+      await tap(t, '清除本机凭证');
+      await tap(t, '清除本机凭证');
+      if (find.text('新建共享房间').evaluate().isEmpty) await tap(t, '我要建房');
+      expect(t.widget<TextField>(field('你的显示名')).controller!.text, isEmpty);
+      expect(t.widget<TextField>(field('房间名称')).controller!.text, '兰州半日游');
+      await tap(t, '我有邀请码');
+      expect(t.widget<TextField>(field('邀请码')).controller!.text, isEmpty);
+      expect(prefs.containsKey('room.identity.v1'), isFalse);
+      expect(prefs.getString(serverKey), testServer);
+      expect(requests, ['POST', 'GET']);
+    });
+  }
+
+  testWidgets('forget removes only the active room data after confirmation',
+      (t) async {
+    final requests = <String>[];
+    final prefs =
+        await openPage(t, requests, storedAddress: true, storedIdentity: true);
+    const activeKeys = [
+      'room.preferences.v1.field-room.m01',
+      'room.messages.v1.field-room',
+      'room.contingency.v1.field-room',
+      'room.settings.v1.field-room',
+    ];
+    for (final k in activeKeys) {
+      await prefs.setString(k, 'local test');
+    }
+    await prefs.setString('room.messages.v1.another-room', 'other');
+    await prefs.setString('room.preferences.v1.field-room.m02', 'other');
+    await tap(t, '清除本机凭证');
+    await tap(t, '取消');
+    expect(prefs.containsKey('room.identity.v1'), isTrue);
+    expect(activeKeys.every(prefs.containsKey), isTrue);
+    await tap(t, '清除本机凭证');
+    await tap(t, '清除本机凭证');
+    expect(activeKeys.where(prefs.containsKey), isEmpty);
+    expect(prefs.getString('room.messages.v1.another-room'), 'other');
+    expect(prefs.getString('room.preferences.v1.field-room.m02'), 'other');
+    expect(prefs.getString(serverKey), testServer);
+    expect(requests, ['GET']);
+  });
+
+  testWidgets(
+      'abandoning a failed join clears invitation and name without a post retry',
+      (t) async {
+    final requests = <String>[];
+    final prefs = await openPage(t, requests,
+        storedAddress: true, enroll: true, failEnrollment: true);
+    await t.enterText(find.byType(TextField).first, '演练昵称');
+    await tap(t, '我有邀请码');
+    await t.enterText(find.byType(TextField).last, invite);
+    await tap(t, '输入邀请码加入');
+    expect(prefs.getString('room.pending-operation.v1'), isNotNull);
+    await tap(t, '放弃重试并重新设置服务');
+    await tap(t, '放弃请求');
+    await tap(t, '我有邀请码');
+    expect(find.text('演练昵称'), findsNothing);
+    expect(find.text(invite), findsNothing);
+    expect(prefs.containsKey('room.pending-operation.v1'), isFalse);
+    expect(requests, ['POST']);
+  });
+
   test('visible build number matches the package source of truth', () {
     final version = File('pubspec.yaml')
         .readAsLinesSync()

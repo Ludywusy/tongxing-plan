@@ -437,8 +437,7 @@ class SharedPreferencesRoomIdentityStore implements RoomIdentityStore {
   static Future<SharedPreferencesRoomIdentityStore> create() async =>
       SharedPreferencesRoomIdentityStore(await SharedPreferences.getInstance());
 
-  @override
-  Future<RoomIdentity?> loadIdentity() async {
+  RoomIdentity? _readIdentity() {
     final raw = _preferences.getString(_identityKey);
     if (raw == null) return null;
     try {
@@ -446,9 +445,29 @@ class SharedPreferencesRoomIdentityStore implements RoomIdentityStore {
         Map<String, dynamic>.from(jsonDecode(raw) as Map),
       );
     } on Object {
-      await clearIdentity();
       return null;
     }
+  }
+
+  Future<void> _remove(String key) async {
+    try {
+      if (!await _preferences.remove(key)) {
+        throw StateError('本机信息未完全清除，请重试。');
+      }
+    } on Object {
+      // A failed platform write may already have changed the in-memory cache.
+      await _preferences.reload();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<RoomIdentity?> loadIdentity() async {
+    final identity = _readIdentity();
+    if (identity == null && _preferences.containsKey(_identityKey)) {
+      await _remove(_identityKey);
+    }
+    return identity;
   }
 
   @override
@@ -458,7 +477,16 @@ class SharedPreferencesRoomIdentityStore implements RoomIdentityStore {
 
   @override
   Future<void> clearIdentity() async {
-    await _preferences.remove(_identityKey);
+    final current = _readIdentity();
+    if (current != null) {
+      // The user confirmed removal of this identity's draft and this room's
+      // local extras. Other rooms and the explicitly saved endpoint stay put.
+      await _remove(_draftKey(current));
+      for (final part in ['messages', 'contingency', 'settings']) {
+        await _remove('room.$part.v1.${current.roomId}');
+      }
+    }
+    await _remove(_identityKey);
   }
 
   @override
@@ -482,7 +510,7 @@ class SharedPreferencesRoomIdentityStore implements RoomIdentityStore {
 
   @override
   Future<void> clearPendingOperation() async {
-    await _preferences.remove(_pendingKey);
+    await _remove(_pendingKey);
   }
 
   String _draftKey(RoomIdentity identity) =>
@@ -1166,16 +1194,18 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
   int _contingencyBumpCount = 0;
   final List<String> _emergencyAuditLog = [];
   final Set<String> _checkedInNodeIds = {};
-  final Map<String, bool> _checklist = {
+  static const _defaultChecklist = <String, bool>{
     '地铁/公交乘车码': false,
     '学生证或展馆预约凭证': false,
     '充电宝与数据线': false,
     '晴雨伞/防风外套': false,
     '饮用水与纸巾': false,
   };
+  final _checklist = Map<String, bool>.of(_defaultChecklist);
   final _checklistController = TextEditingController();
 
-  final _roomNameController = TextEditingController(text: '兰州半日游');
+  static const _defaultRoomName = '兰州半日游';
+  final _roomNameController = TextEditingController(text: _defaultRoomName);
   final _displayNameController = TextEditingController();
   final _inviteController = TextEditingController();
   final _budgetController = TextEditingController(text: '80');
@@ -1451,6 +1481,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     });
     try {
       final identity = await operation();
+      if (!mounted) return;
+      _resetEntryFields();
       _identity = identity;
       _pendingOperation = null;
       _tab = 0;
@@ -1480,6 +1512,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     });
     try {
       _identity = await _repository.retryPendingOperation();
+      if (!mounted) return;
+      _resetEntryFields();
       _pendingOperation = null;
       _resetPreferenceDraft();
       await _refresh(showSpinner: false);
@@ -2085,12 +2119,20 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     await _OnlineRoomLocalExtras.saveMessages(identity.roomId, _messages);
   }
 
+  void _resetEntryFields() {
+    _displayNameController.clear();
+    _inviteController.clear();
+    _roomNameController.text = _defaultRoomName;
+    _joiningMode = false;
+  }
+
   Future<void> _forgetIdentity() async {
     final accepted = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
+            scrollable: true,
             title: const Text('清除本机房间身份？'),
-            content: const Text('这只会清除本机保存的房间凭证，不会从服务器删除成员，也不会释放房间名额。'),
+            content: const Text('将清除本机的当前身份、填写内容、这间房的本地留言、应急记录和设置。保留服务地址与其他房间的数据。服务器仍保留成员，不会释放名额。'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -2104,12 +2146,39 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
           ),
         ) ??
         false;
-    if (!accepted || _store == null || !mounted) return;
+    if (!accepted || _store == null || !mounted || _busy || _refreshing) return;
     _toggleAutoSync(false);
-    await _store!.clearIdentity();
-    await _store!.clearPendingOperation();
+    setState(() => _busy = true);
+    try {
+      await _store!.clearPendingOperation();
+      await _store!.clearIdentity();
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = '本机信息未完全清除，请重试后再交给他人。';
+        });
+      }
+      return;
+    }
     if (!mounted) return;
+    FocusScope.of(context).unfocus();
     setState(() {
+      _busy = false;
+      _resetEntryFields();
+      _tripDate = RoomTime.toWallTime(DateTime.now());
+      _messageController.clear();
+      _messageTopic = '时间协商';
+      _checklistController.clear();
+      _checklist
+        ..clear()
+        ..addAll(_defaultChecklist);
+      _candidateFilter = _OnlineCandidateFilter.all;
+      _candidateSort = _OnlineCandidateSort.scoreDesc;
+      _autoGenerateCandidates = true;
+      _selectedScenario = EmergencyScenario.rain;
+      _contingencyBaseCandidateId = null;
+      _contingencyBumpCount = 0;
       _identity = null;
       _snapshot = null;
       _pendingOperation = null;
@@ -4326,6 +4395,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                           await _store!.clearPendingOperation();
                           if (mounted) {
                             setState(() {
+                              _resetEntryFields();
+                              _tripDate = RoomTime.toWallTime(DateTime.now());
                               _pendingOperation = null;
                               _error = null;
                             });

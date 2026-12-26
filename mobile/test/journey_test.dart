@@ -88,7 +88,8 @@ Future<void> open(
 ) async {
   await tester.binding.setSurfaceSize(const Size(390, 2100));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  SharedPreferences.setMockInitialValues({'room.server.v101': 'http://localhost:8000/api/v0.1'});
+  SharedPreferences.setMockInitialValues(
+      {'room.server.v101': 'http://localhost:8000/api/v0.1'});
   final store = await SharedPreferencesRoomIdentityStore.create();
   await store.saveIdentity(
     RoomIdentity.fromResponse({
@@ -124,6 +125,70 @@ Future<void> tap(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets(
+      'members can see event time, source and affected vs dependent nodes',
+      (t) async {
+    final state = room(phase: 'change_pending', user: 'm02');
+    await open(t, state, (path, body) => throw StateError(path));
+    expect(find.textContaining('模拟消息 · 12月5日 13:20 收到'), findsOneWidget);
+    expect(find.textContaining('影响 13:50–15:00（北京时间）'), findsOneWidget);
+    await tap(t, '对比变更前后');
+    expect(find.text('直接影响'), findsOneWidget);
+    expect(find.text('连带调整'), findsNWidgets(2));
+    expect(find.text('保留'), findsNWidgets(2));
+    expect(find.text('批准变更'), findsNothing);
+  });
+
+  testWidgets('a delay names its exact route segment on narrow screens',
+      (t) async {
+    final state = room(phase: 'change_pending', user: 'm02');
+    final segment = old['route']['timeline'][0] as JsonMap;
+    final code = segment['segment_id'];
+    state['pending_change'] = {
+      ...preview,
+      'event': {
+        'type': 'delay',
+        'segment_id': code,
+        'source': {'type': 'simulated', 'retrieved_at': '2026-12-05T05:20:00Z'},
+        'window': {'start': segment['start'], 'end': segment['end']}
+      },
+      'reason': '$code 模拟延误 10 分钟。',
+    };
+    await open(t, state, (path, body) => throw StateError(path));
+    await t.binding.setSurfaceSize(const Size(340, 860));
+    await t.pumpAndSettle();
+    expect(find.text('公交 · ${segment["display_name"]} 模拟延误 10 分钟。'),
+        findsOneWidget);
+    expect(find.textContaining('13:20 收到'), findsOneWidget);
+    expect(find.textContaining('影响 13:30–13:55'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    expect(find.text('批准变更'), findsNothing);
+  });
+
+  testWidgets(
+      'history resolves the matching leg only, and tolerates missing timestamps',
+      (t) async {
+    final state = room(approved: true, user: 'm02');
+    final leg = updated['route']['timeline'][2] as JsonMap;
+    JsonMap row(String code) => {
+          ...examples['after']['change_history'][0] as JsonMap,
+          'event': {
+            'type': 'delay',
+            'segment_id': code,
+            'source': {'type': 'simulated', 'retrieved_at': 'invalid'}
+          },
+          'reason': '$code 模拟延误 10 分钟。'
+        };
+    state['change_history'] = [row(leg['segment_id'] as String), row('absent')];
+    await open(t, state, (path, body) => throw StateError(path));
+    await tap(t, '变更记录（2）');
+    expect(find.textContaining('公交 · ${leg["display_name"]} 模拟延误 10 分钟。'),
+        findsOneWidget);
+    expect(find.textContaining('所选路段 模拟延误 10 分钟。'), findsOneWidget);
+    expect(find.textContaining('时间未提供'), findsNWidgets(2));
+    expect(find.textContaining('absent'), findsNothing);
+  });
+
   test('reject a draft returned for another member or round', () {
     final snapshot = RoomSnapshot.fromJson(room(phase: 'collecting'));
     for (final scope in [
