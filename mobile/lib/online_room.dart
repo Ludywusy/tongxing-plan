@@ -15,6 +15,7 @@ import 'transport_codes.dart';
 part 'room_journey.dart';
 part 'room_changes.dart';
 part 'room_draft.dart';
+part 'room_diagnostics.dart';
 
 String _candidateMoney(int? cents) =>
     cents == null ? '待补' : '¥${_formatCents(cents)}';
@@ -969,6 +970,7 @@ const _preferenceTagAliases = {
   '购物': 'shopping',
   '逛街': 'shopping',
   '户外': 'outdoor',
+  '户外活动': 'outdoor',
   '展览': 'exhibition',
   '博物馆': 'museum',
   '手作': 'craft',
@@ -981,6 +983,7 @@ const _preferenceTagAliases = {
   '图书馆': 'library',
   '主题公园': 'theme_park',
   '地标': 'landmark',
+  '地标建筑': 'landmark',
   '室内': 'indoor',
   '书店': 'bookstore',
   '公园': 'park',
@@ -2179,9 +2182,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
       return true;
     }
     final candidates = _effectiveCandidates(snap);
-    if (candidates.isNotEmpty &&
-        candidates.every(
-            (c) => (c['rule_result'] as Map?)?['status'] != 'feasible')) {
+    if (candidates.any((c) => _needsAttention(c['rule_result']))) {
       return true;
     }
     if (snap.candidateBatch != null &&
@@ -2418,7 +2419,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                 FilledButton.icon(
                   onPressed: _blocked ? null : _publishCandidates,
                   icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text('生成候选方案'),
+                  label: Text(snap.submittedCount == snap.requiredCount
+                      ? '生成候选方案'
+                      : '生成本机预演'),
                 )
               else
                 OutlinedButton.icon(
@@ -2665,7 +2668,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
-                        '当前方案存在约束冲突，可查看成员明细并在协商页沟通妥协。',
+                        '有候选存在冲突或缺项，请在方案下方或协商页查看详情。',
                         style: TextStyle(
                           color: AppColors.coralDark,
                           fontSize: 12,
@@ -2806,8 +2809,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               final result = candidate['rule_result'];
               final status =
                   result is Map ? result['status']?.toString() : null;
-              final ruleMsg =
-                  result is Map ? result['message']?.toString() : null;
+              final ruleMsg = _ruleNotice(result, snap.members);
               final feasible = status == 'feasible';
               final score = scoreFor(candidate);
               final voteCnt = counts[id] ?? 0;
@@ -3810,10 +3812,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     }
     if (snap != null) {
       for (final c in _effectiveCandidates(snap)) {
-        final r = c['rule_result'];
-        if (r is Map && r['status'] == 'infeasible' && r['message'] != null) {
+        final reason = _ruleNotice(c['rule_result'], snap.members);
+        if (reason != null) {
           diagnostics.add(
-            '方案「${c['display_name'] ?? c['candidate_id']}」冲突：${r['message']}',
+            '方案「${c['display_name'] ?? c['candidate_id']}」\n$reason',
           );
         }
       }
@@ -4465,7 +4467,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const _OnlineSectionTitle('房间候选方案'),
+                  _OnlineSectionTitle(snapshot.candidateBatch == null
+                      ? '本机预演方案'
+                      : '房间候选方案'),
                   const Spacer(),
                   TextButton(
                     onPressed: () => setState(() => _tab = 1),
@@ -4489,7 +4493,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                       ? null
                       : _publishCandidates,
                   icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text('生成候选方案'),
+                  label: Text(_unlimitedMembers &&
+                          snapshot.submittedCount != snapshot.requiredCount
+                      ? '生成本机预演'
+                      : '生成候选方案'),
                 ),
               ),
               if (!_unlimitedMembers &&
