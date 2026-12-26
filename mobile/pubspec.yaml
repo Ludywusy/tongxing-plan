@@ -1,7 +1,7 @@
 name: tongxing_plan
 description: Offline and shared-room trip planning client for Android.
 publish_to: none
-version: 2.0.2+22
+version: 2.0.3+23
 
 environment:
   sdk: '>=3.6.0 <4.0.0'

@@ -649,8 +649,7 @@ class ContingencyEngine {
   }
 }
 
-/// Generates synchronized candidate itineraries for all room members whenever
-/// anyone updates their preferences or plan constraints.
+/// Local previews only. A missing room summary cannot establish a conflict.
 class OnlineCandidateAutoEngine {
   OnlineCandidateAutoEngine._();
 
@@ -659,7 +658,7 @@ class OnlineCandidateAutoEngine {
     required List<String> memberIds,
     required DateTime? commonStart,
     required DateTime? commonEnd,
-    required List<String> commonTransports,
+    required List<String>? commonTransports,
     required int? minBudgetCents,
     required List<String> myInterests,
     required List<String> myTaboos,
@@ -695,7 +694,7 @@ class OnlineCandidateAutoEngine {
         ? rawEnd
         : baseStart.add(const Duration(minutes: 180));
 
-    final effectiveTransports = commonTransports.isNotEmpty
+    final effectiveTransports = commonTransports != null && commonTransports.isNotEmpty
         ? commonTransports
         : (myTransports.isNotEmpty ? myTransports : const ['metro', 'walk']);
     final primaryTransit = effectiveTransports.contains('metro')
@@ -808,7 +807,7 @@ class OnlineCandidateAutoEngine {
         status = 'infeasible';
         ruleId = 'R-TIME-01';
         message = '团队可用时间没有交集，需在协商页调整时间。';
-      } else if (commonTransports.isEmpty && myTransports.isNotEmpty) {
+      } else if (commonTransports != null && commonTransports.isEmpty) {
         status = 'infeasible';
         ruleId = 'R-TRANS-01';
         message = '当前没有共同接受的交通方式。';

@@ -19,6 +19,10 @@ Future<void> _open(
   WidgetTester tester, {
   Map<String, dynamic>? rule,
   int submitted = 4,
+  bool organizer = true,
+  bool localPreview = false,
+  bool locked = false,
+  bool emptyTransports = false,
   String names = '甲乙丙丁',
   void Function(Map<String, dynamic>)? onSave,
 }) async {
@@ -26,7 +30,7 @@ Future<void> _open(
   addTearDown(() => tester.binding.setSurfaceSize(null));
   SharedPreferences.setMockInitialValues({
     'room.server.v101': 'http://localhost:8000/api/v0.1',
-    if (submitted < 4)
+    if (submitted < 4 || localPreview)
       'room.settings.v1.synthetic-room':
           jsonEncode({'unlimited_members': true}),
   });
@@ -42,7 +46,7 @@ Future<void> _open(
   ];
   await store.saveIdentity(RoomIdentity.fromResponse({
     'room_id': 'synthetic-room',
-    'member': members.first,
+    'member': members[organizer ? 0 : 1],
     'member_token': 'test-only',
   }, tripDate: '2026-12-05'));
 
@@ -51,12 +55,24 @@ Future<void> _open(
     'room_name': '合成行程',
     'trip_date': '2026-12-05',
     'timezone': 'Asia/Shanghai',
-    'phase': rule == null ? 'collecting' : 'candidates',
+    'phase':
+        locked ? 'confirming' : (rule == null ? 'collecting' : 'candidates'),
     'capacity': 4,
-    'viewer_member_id': 'm01',
+    'viewer_member_id': organizer ? 'm01' : 'm02',
     'organizer_member_id': 'm01',
     'members': members,
     'submission_progress': {'submitted_count': submitted, 'required_count': 4},
+    if (emptyTransports)
+      'summary': {
+        'common_windows': [
+          {
+            'start': '2026-12-05T13:30:00+08:00',
+            'end': '2026-12-05T17:00:00+08:00'
+          },
+        ],
+        'common_allowed_transport': <String>[],
+        'min_budget_cap': 8000,
+      },
     if (rule != null) ...{
       'candidate_batch': {
         'candidate_batch_id': 'test-batch',
@@ -74,7 +90,19 @@ Future<void> _open(
           'rule_result': rule,
         },
       ],
-      'voting': {'status': 'open', 'counts': <String, int>{}},
+      'voting': {
+        'status': locked ? 'closed' : 'open',
+        'counts': <String, int>{}
+      },
+      if (locked) ...{
+        'selected_plan': {'candidate_id': 'water', 'version': 'v1'},
+        'locked_plan': {'candidate_id': 'water', 'version': 'v1'},
+        'confirmation_progress': {
+          'mode': 'member_confirmation',
+          'confirmed_member_ids': ['m01', 'm02', 'm03', 'm04'],
+          'required_count': 4,
+        }
+      },
     },
   };
   final client = MockClient((request) async {
@@ -227,6 +255,64 @@ void main() {
     expect(find.text('投一票'), findsNWidgets(2));
     expect(find.text('去协商'), findsNothing);
     expect(find.textContaining('超出 17 元'), findsNothing);
+  });
+
+  for (final organizer in [true, false]) {
+    final role = organizer ? 'organizer' : 'member';
+    testWidgets('4/4 submissions show shared publication guidance for $role',
+        (t) async {
+      await _open(t, localPreview: true, organizer: organizer);
+      await _tap(t, '候选');
+      expect(find.textContaining('本机预演'), findsNothing);
+      expect(find.textContaining('4/4 位成员已提交偏好'), findsOneWidget);
+      expect(find.textContaining(organizer ? '全组可见' : '等待发起人'), findsOneWidget);
+      expect(find.text('生成候选方案'), organizer ? findsOneWidget : findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('4/4 confirmations show the next step for $role', (t) async {
+      await _open(t, organizer: organizer, locked: true, rule: {
+        'status': 'feasible',
+      });
+      await _tap(t, '候选');
+      expect(find.textContaining('等待其他成员'), findsNothing);
+      expect(find.textContaining('全员已锁定 v1'), findsOneWidget);
+      expect(find.textContaining(organizer ? '请到「变更」页开始行程' : '等待发起人开始行程'),
+          findsOneWidget);
+      expect(find.text('确认 v1'), findsNothing);
+      await _tap(t, '前往行程与导出');
+      expect(find.text('开始行程'), organizer ? findsOneWidget : findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('unreported team transport is unknown during local preview',
+      (t) async {
+    await _open(t, submitted: 3);
+    await _tap(t, '地铁');
+    await _tap(t, '生成本机预演');
+    await _tap(t, '候选');
+    expect(find.textContaining('当前没有共同接受的交通方式'), findsNothing);
+    expect(find.textContaining('全员约束满足'), findsNothing);
+    expect(find.textContaining('3/4 位成员已提交偏好'), findsOneWidget);
+    expect(find.textContaining('投票和选定仅在这台设备生效'), findsOneWidget);
+    await _tap(t, '协商');
+    expect(find.textContaining('尚未汇总全组偏好'), findsOneWidget);
+    expect(find.textContaining('目前无硬冲突'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('reported empty transport intersection still blocks local routes',
+      (t) async {
+    await _open(t, submitted: 3, emptyTransports: true);
+    await _tap(t, '地铁');
+    await _tap(t, '生成本机预演');
+    await _tap(t, '候选');
+    expect(find.textContaining('当前没有共同接受的交通方式'), findsWidgets);
+    expect(find.text('投一票'), findsNothing);
+    await _tap(t, '协商');
+    expect(find.textContaining('共同交通方式为空'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('a 3 of 4 preview cannot be mistaken for a shared publication',

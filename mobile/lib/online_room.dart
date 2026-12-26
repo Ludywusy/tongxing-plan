@@ -1822,7 +1822,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
       commonEnd: snap.summary?.commonWindows.isNotEmpty == true
           ? snap.summary!.commonWindows.first.end
           : null,
-      commonTransports: snap.summary?.commonTransports ?? const <String>[],
+      commonTransports: snap.summary?.commonTransports,
       minBudgetCents: snap.summary?.minimumBudgetCents,
       myInterests: _parseTags(_interestController.text),
       myTaboos: _parseTags(_tabooController.text),
@@ -1857,7 +1857,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     if (snapshot.submittedCount != snapshot.requiredCount) {
       if (_unlimitedMembers) {
         _regenerateAutoCandidates(
-          reason: '本机预演：按当前 ${snapshot.members.length} 位成员的汇总条件生成参考方案',
+          reason: '已更新本机参考方案，尚未发布到房间。',
         );
         return;
       }
@@ -2383,6 +2383,24 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     );
   }
 
+  String _emptyCandidateNotice(RoomSnapshot? snap, RoomIdentity identity) {
+    if (snap == null) return '请先在房间页刷新最新快照。';
+    final batch = snap.candidateBatch;
+    if (batch != null) {
+      return batch.summaryMessage ?? '本批没有可用路线，请发起人退回收集并核对偏好和日期。';
+    }
+    final progress = '${snap.submittedCount}/${snap.requiredCount} 位成员已提交偏好';
+    if (snap.submittedCount == snap.requiredCount) {
+      return identity.role == 'organizer'
+          ? '$progress。生成候选方案后，全组可见并可投票。'
+          : '$progress。等待发起人生成共享候选方案。';
+    }
+    if (_unlimitedMembers && identity.role == 'organizer') {
+      return '$progress。目前只能生成本机预演，全员提交后才能发布共享候选。';
+    }
+    return '$progress。全员提交后由发起人生成共享候选。';
+  }
+
   Widget _buildCandidatesTab() {
     final snap = _snapshot;
     final identity = _identity!;
@@ -2412,18 +2430,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               ),
               const SizedBox(height: 6),
               Text(
-                snap == null
-                    ? '请先在房间页刷新最新快照。'
-                    : snap.candidateBatch != null
-                        ? snap.candidateBatch!.summaryMessage ??
-                            '本批没有可用路线，请发起人退回收集并核对偏好和日期。'
-                        : _unlimitedMembers
-                            ? '本机预演模式下，保存或修改偏好后可为当前 ${snap.members.length} 位成员生成参考方案。'
-                            : snap.submittedCount < snap.requiredCount
-                                ? '当前 ${snap.submittedCount}/${snap.requiredCount} 位成员已提交偏好，全员提交后由发起人点击「生成候选方案」。'
-                                : identity.role == 'organizer'
-                                    ? '所有成员已提交偏好，可立即生成候选方案。'
-                                    : '所有成员已提交偏好，等待发起人生成候选方案。',
+                _emptyCandidateNotice(snap, identity),
                 style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
               ),
               const SizedBox(height: 14),
@@ -2570,7 +2577,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                 Text(batch.summaryMessage!, style: _factLabel),
               const SizedBox(height: 10),
             ] else
-              const _MessageCard('本机预演 · 投票和选定仅在这台设备生效。成员到齐后由房主生成共享候选。'),
+              _MessageCard('本机预演 · ${snap.submittedCount}/${snap.requiredCount} 位成员已提交偏好。'
+                  '投票和选定仅在这台设备生效。全员提交后由发起人生成共享候选。'),
             if (_autoGenBanner != null) ...[
               AppCard(
                 backgroundColor: AppColors.warmSoft,
@@ -2624,8 +2632,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                                       ? '当前最高票：${_candidateName(snap, tally.winnerId!)}（${tally.topVotes} 票）'
                                       : tally.isTie
                                           ? '当前平票（${tally.topVotes} 票），请投票或由房主定案'
-                                          : (batch?.summaryMessage ??
-                                              '系统已评分，请每人投票选出最终方案'),
+                                          : usingServerBatch
+                                              ? '请为可行的共享方案投票'
+                                              : '本机预演，投票不会提交到房间',
                           style: const TextStyle(
                             color: AppColors.ink,
                             fontSize: 12.5,
@@ -2834,6 +2843,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               final ruleMsg = _ruleNotice(result, snap.members);
               final feasible = status == 'feasible';
               final score = scoreFor(candidate);
+              final explanation = !usingServerBatch && feasible
+                  ? '本机预演，未核验全组条件'
+                  : score.summary;
               final voteCnt = counts[id] ?? 0;
               final isMyVote = usingServerBatch
                   ? voting?.myCandidateId == id
@@ -2947,7 +2959,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  '本机评分 · 冲突消减 ${score.conflictScore}/50 · 相似契合 ${score.similarityScore}/35 · 稳健 ${score.resilienceScore}/15  (${score.summary})',
+                                  '本机评分 · 冲突消减 ${score.conflictScore}/50 · 相似契合 ${score.similarityScore}/35 · 稳健 ${score.resilienceScore}/15  ($explanation)',
                                   style: const TextStyle(
                                     color: AppColors.muted,
                                     fontSize: 11,
@@ -3161,9 +3173,13 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                                     label: Text('确认 ${selectedPlan!.version}'),
                                   )
                                 else
-                                  const Text(
-                                    '你已确认当前版本，等待其他成员完成确认。',
-                                    style: TextStyle(
+                                  Text(
+                                    lockedPlan == null
+                                        ? '你已确认当前版本，等待其他成员完成确认。'
+                                        : isOrganizer
+                                            ? '全员已确认 ${lockedPlan.version}，请到「变更」页开始行程。'
+                                            : '全员已确认 ${lockedPlan.version}，等待发起人开始行程。',
+                                    style: const TextStyle(
                                       color: AppColors.success,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -3824,6 +3840,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     final snap = _snapshot;
     final identity = _identity!;
     final diagnostics = <String>[];
+    final waitingForSummary = snap != null &&
+        snap.phase == 'collecting' &&
+        snap.summary == null &&
+        snap.candidateBatch == null;
     if (snap?.summary != null) {
       if (snap!.summary!.commonWindows.isEmpty) {
         diagnostics.add('共同可用时间为空：成员起止时间未重叠，建议在留言区协商延长窗口。');
@@ -3868,7 +3888,12 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                   ),
                 ),
                 const SizedBox(height: 6),
-                if (diagnostics.isEmpty)
+                if (waitingForSummary)
+                  const Text(
+                    '尚未汇总全组偏好。本机预演仅供参考，请以正式发布的候选为准。',
+                    style: TextStyle(color: AppColors.inkSoft, fontSize: 12),
+                  ),
+                if (diagnostics.isEmpty && !waitingForSummary)
                   const Text(
                     '目前无硬冲突，你可在此查看本机已填偏好并与成员沟通细节。',
                     style: TextStyle(color: AppColors.inkSoft, fontSize: 12),

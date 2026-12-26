@@ -10,7 +10,7 @@ import 'transport_codes.dart';
 import 'trip_session.dart';
 
 // Checked against the app's pubspec by the field-build regression suite.
-const fieldBuildVersion = '2.0.2+22';
+const fieldBuildVersion = '2.0.3+23';
 
 void main() => runApp(const TongxingApp());
 
