@@ -124,7 +124,110 @@ Future<void> tap(WidgetTester tester, String text) async {
   expect(tester.takeException(), isNull);
 }
 
+// Replay the public schema cases inside the room response envelope. Only
+// resolved fields can be copied to the editable form, never to the service.
+JsonMap draftCase(String id) {
+  final cases = jsonDecode(
+    File('../schemas/preference-draft-cases.json').readAsStringSync(),
+  )['cases'] as List;
+  final item = cases.cast<JsonMap>().singleWhere((c) => c['case_id'] == id);
+  final raw = item['draft'] as JsonMap;
+  final fields = raw['fields'] as JsonMap;
+  return {
+    'schema_version': 'preference-draft-v1',
+    'context': {
+      'room_id': 'r-demo',
+      'member_id': 'm01',
+      'trip_date': '2026-12-05',
+      'timezone': 'Asia/Shanghai',
+      'collection_round': 1,
+    },
+    'fields': fields,
+    'draft': {for (final f in fields.entries) f.key: f.value['value']},
+    'issues': raw['issues'],
+    'extraction': {'mode': 'mock'},
+  };
+}
+
+Future<void> previewCase(WidgetTester t, String id) async {
+  final data = draftCase(id);
+  await open(t, room(phase: 'collecting'), (path, body) {
+    expect(path, 'preferences/me/extract');
+    return reply(data);
+  });
+  await tap(t, '用一句话填写偏好');
+  await t.enterText(
+    find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextField)),
+    '排练输入',
+  );
+  await tap(t, '生成草稿');
+}
+
 void main() {
+  testWidgets('C03 locates the first end time and opens the return picker',
+      (t) async {
+    await previewCase(t, 'C03');
+    final hint = find.textContaining('第 1 段结束时间');
+    expect(hint, findsOneWidget);
+    expect(find.textContaining('/fields/'), findsNothing);
+    await tap(t, '使用草稿');
+    expect(hint, findsOneWidget);
+    expect(find.text('选择日期与时间'), findsNWidgets(2));
+    expect(
+        t.getTopLeft(hint).dy, greaterThan(t.getTopLeft(find.text('最晚返程')).dy));
+    await t.ensureVisible(hint);
+    await t.pumpAndSettle();
+    await t.tap(hint);
+    await t.pumpAndSettle();
+    expect(t.widget<DatePickerDialog>(find.byType(DatePickerDialog)).helpText,
+        '选择最晚返程日期');
+  });
+
+  testWidgets('C02 keeps the amount empty and places issues by their inputs',
+      (t) async {
+    await previewCase(t, 'C02');
+    await tap(t, '使用草稿');
+    final budget = find.byKey(const Key('online-budget'));
+    final q = find.textContaining('这是您个人的上限吗');
+    expect(t.widget<TextField>(budget).controller!.text, isEmpty);
+    expect(t.getTopLeft(q).dy, greaterThan(t.getTopLeft(find.text('最晚返程')).dy));
+    expect(t.getTopLeft(q).dy, lessThan(t.getTopLeft(budget).dy));
+    expect(t.getTopLeft(find.textContaining('请重新勾选')).dy,
+        greaterThan(t.getTopLeft(find.text('可接受的交通方式')).dy));
+    expect(t.getTopLeft(find.textContaining('有没有不去')).dy,
+        greaterThan(t.getTopLeft(find.text('不想去的地点')).dy));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('C07 keeps cents, time and transport editable before submission',
+      (t) async {
+    await previewCase(t, 'C07');
+    await tap(t, '使用草稿');
+    final budget = find.byKey(const Key('online-budget'));
+    expect(t.widget<TextField>(budget).controller!.text, '80');
+    expect(find.textContaining('13:30'), findsWidgets);
+    expect(find.textContaining('17:00'), findsWidgets);
+    expect(t.widget<FilterChip>(find.widgetWithText(FilterChip, '地铁')).selected,
+        isTrue);
+    await t.enterText(budget, '79.99');
+    expect(t.widget<TextField>(budget).controller!.text, '79.99');
+  });
+
+  test('draft pointers distinguish start and end and ignore malformed indexes',
+      () {
+    final snapshot = RoomSnapshot.fromJson(room(phase: 'collecting'));
+    final data = draftCase('C03');
+    data['issues'] = [
+      for (final suffix in ['1/start', '0/end', '-1/end', '99/else'])
+        {'field': '/fields/available_windows/value/$suffix', 'question': '核对时间'}
+    ];
+    final questions = PreferenceDraft.fromResponse(data, snapshot).questions;
+    expect(questions.first, contains('第 2 段开始时间'));
+    expect(questions[1], contains('第 1 段结束时间'));
+    expect(questions.skip(2), everyElement(isNot(contains('第 '))));
+    expect(questions, everyElement(contains('核对时间')));
+  });
   testWidgets(
       'members can see event time, source and affected vs dependent nodes',
       (t) async {

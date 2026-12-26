@@ -1050,7 +1050,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     with WidgetsBindingObserver {
   final _draftText = TextEditingController();
   final _mustVisit = TextEditingController();
-  List<String> _questions = [];
+  List<_DraftQuestion> _questions = [];
   bool _foreground = true;
   String _server = '';
 
@@ -1735,7 +1735,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
       _mustVisit.text =
           _displayTags((data['must_visit_tags'] as List? ?? []).cast<String>());
       _restoredPreferencePayload = data;
-      _questions = result.questions;
+      _questions = result._prompts;
       _draftTouched = true;
       _notice = '已填入草稿，核对后请手动提交。';
       _error = null;
@@ -4726,8 +4726,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
             icon: const Icon(Icons.auto_awesome_outlined),
             label: const Text('用一句话填写偏好'),
           ),
-          for (final q in _questions)
-            Text(q, style: const TextStyle(color: AppColors.amber)),
+          ..._draftHints(_DraftField.general),
           const SizedBox(height: 8),
           if (snapshot?.tripDate == '2026-12-05')
             TextButton.icon(
@@ -4743,7 +4742,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               Expanded(child: _timeButton('最晚返程', _endAt, false)),
             ],
           ),
+          ..._draftHints(_DraftField.time),
           const SizedBox(height: 13),
+          ..._draftHints(_DraftField.budget),
           TextField(
             key: const Key('online-budget'),
             controller: _budgetController,
@@ -4776,6 +4777,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
           ),
           const SizedBox(height: 13),
           const _OnlineSectionTitle('可接受的交通方式'),
+          ..._draftHints(_DraftField.transport),
           const SizedBox(height: 5),
           Wrap(
             spacing: 7,
@@ -4797,6 +4799,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
           ),
           const SizedBox(height: 11),
           const _OnlineSectionTitle('不想去的地点'),
+          ..._draftHints(_DraftField.taboo),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -4836,6 +4839,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
             ),
           ],
           const SizedBox(height: 11),
+          ..._draftHints(_DraftField.interest),
           TextField(
             controller: _interestController,
             onChanged: (_) => _draftTouched = true,
@@ -4861,6 +4865,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                 .toList(),
           ),
           const SizedBox(height: 14),
+          ..._draftHints(_DraftField.mustVisit),
           TextField(
               controller: _mustVisit,
               onChanged: (_) => _draftTouched = true,
@@ -4879,6 +4884,24 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
         ],
       ),
     );
+  }
+
+  Iterable<Widget> _draftHints(_DraftField field) sync* {
+    for (final question in _questions) {
+      final isStart = question.field == _DraftField.start;
+      final isEnd = question.field == _DraftField.end;
+      if (field == _DraftField.time && (isStart || isEnd)) {
+        yield TextButton.icon(
+          onPressed: _blocked ? null : () => _chooseRoomTime(isStart),
+          icon: const Icon(Icons.edit_calendar_outlined),
+          label: Text(question.text),
+          style: TextButton.styleFrom(alignment: Alignment.centerLeft),
+        );
+      } else if (question.field == field) {
+        yield Text(question.text,
+            style: const TextStyle(color: AppColors.amber));
+      }
+    }
   }
 
   Widget _timeButton(String label, DateTime? value, bool isStart) =>
