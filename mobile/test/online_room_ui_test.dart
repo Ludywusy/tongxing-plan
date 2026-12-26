@@ -13,7 +13,7 @@ void main() {
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'room.server.v101': 'http://localhost:8000/api/v0.1'});
       final store = await SharedPreferencesRoomIdentityStore.create();
       final identity = RoomIdentity.fromResponse({
         'room_id': 'room-one',

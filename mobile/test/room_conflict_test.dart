@@ -25,6 +25,7 @@ Future<void> _open(
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   SharedPreferences.setMockInitialValues({
+    'room.server.v101': 'http://localhost:8000/api/v0.1',
     if (submitted < 4)
       'room.settings.v1.synthetic-room':
           jsonEncode({'unlimited_members': true}),

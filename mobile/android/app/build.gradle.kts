@@ -20,8 +20,8 @@ android {
     }
 
     defaultConfig {
-        // Application ID for the Tongxing Plan prototype.
-        applicationId = "cn.edu.lzu.tongxing_plan"
+        // Keep this field-test install and its saved room identity separate from 2.0.
+        applicationId = "cn.edu.lzu.tongxing_plan.week7"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

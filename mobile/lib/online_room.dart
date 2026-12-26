@@ -20,7 +20,7 @@ part 'room_diagnostics.dart';
 String _candidateMoney(int? cents) =>
     cents == null ? '待补' : '¥${_formatCents(cents)}';
 
-const _defaultApiBase = 'https://47.93.182.71/api/v0.1';
+const _roomServerKey = 'room.server.v101';
 
 class RoomApiException implements Exception {
   const RoomApiException({
@@ -1024,7 +1024,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
   final _mustVisit = TextEditingController();
   List<String> _questions = [];
   bool _foreground = true;
-  String _server = _defaultApiBase;
+  String _server = '';
 
   Future<void> _chooseServer() async {
     if (_busy || _identity != null || _pendingOperation != null) return;
@@ -1037,7 +1037,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                   scrollable: true,
                   title: const Text('房间服务设置'),
                   content: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('默认连接同行计划 2.0 公网服务。仅在可信网络中使用局域网地址，所有成员须连接同一服务。'),
+                    const Text('请使用主持人提供的测试地址。四人须连接同一服务。局域网地址仅限可信测试网络，不要填入邀请码或密钥。'),
                     const SizedBox(height: 14),
                     TextFormField(
                         initialValue: input,
@@ -1052,9 +1052,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                     TextButton(
                         onPressed: () => Navigator.pop(dialog),
                         child: const Text('取消')),
-                    TextButton(
-                        onPressed: () => Navigator.pop(dialog, _defaultApiBase),
-                        child: const Text('恢复默认')),
+                    if (_server.isNotEmpty)
+                      TextButton(
+                          onPressed: () => Navigator.pop(dialog, ''),
+                          child: const Text('清除地址')),
                     FilledButton(
                         onPressed: () {
                           try {
@@ -1077,13 +1078,16 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     setState(() => _busy = true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setString('room.server.v101', chosen)) {
+      final saved = chosen.isEmpty
+          ? await prefs.remove(_roomServerKey)
+          : await prefs.setString(_roomServerKey, chosen);
+      if (!saved) {
         throw StateError('服务地址保存失败');
       }
       if (mounted) {
         setState(() {
           _server = chosen;
-          _notice = '已保存房间服务地址。';
+          _notice = chosen.isEmpty ? '已清除地址，请重新设置。' : '已保存房间服务地址。';
           _error = null;
         });
       }
@@ -1104,6 +1108,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
 
   bool get _canSync =>
       mounted &&
+      _server.isNotEmpty &&
       !_initializing &&
       _identity != null &&
       _foreground &&
@@ -1199,9 +1204,14 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
       _store =
           widget.store ?? await SharedPreferencesRoomIdentityStore.create();
       final prefs = await SharedPreferences.getInstance();
-      _server = prefs.getString('room.server.v101') ?? _defaultApiBase;
       _identity = await _store!.loadIdentity();
       _pendingOperation = await _store!.loadPendingOperation();
+      final stored = prefs.getString(_roomServerKey) ?? '';
+      if (stored.isNotEmpty) {
+        _server = RoomApiClient.normalizeBaseUrl(stored);
+      } else if (_identity != null || _pendingOperation != null) {
+        _error = '原服务地址缺失，已停止同步。请先核对本机身份，不要把原凭证用于其他服务。';
+      }
       if (_identity?.tripDate != null) {
         final date = DateTime.tryParse(_identity!.tripDate!);
         if (date != null) _tripDate = date;
@@ -1217,7 +1227,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
     } finally {
       if (mounted) setState(() => _initializing = false);
     }
-    if (_identity != null) await _refresh(showSpinner: false);
+    if (_identity != null && _server.isNotEmpty) {
+      await _refresh(showSpinner: false);
+    }
   }
 
   Future<void> _loadRoomExtras(String roomId) async {
@@ -1289,17 +1301,18 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
             RoomTime.toWallTime(DateTime.now())
         : _tripDate;
     _tripDate = date;
+    final isRehearsal = _dateOnly(date) == '2026-12-05';
     _startAt = RoomTime.fromWallTime(
-      DateTime.utc(date.year, date.month, date.day, 13),
+      DateTime.utc(date.year, date.month, date.day, 13, isRehearsal ? 30 : 0),
     );
     _endAt = RoomTime.fromWallTime(
-      DateTime.utc(date.year, date.month, date.day, 17, 30),
+      DateTime.utc(date.year, date.month, date.day, 17, isRehearsal ? 0 : 30),
     );
     _selectedTransport.clear();
     _noTaboosConfirmed = false;
     _tabooController.clear();
     _interestController.clear();
-    _budgetController.text = '80';
+    _budgetController.text = isRehearsal ? '' : '80';
     _draftTouched = false;
     _restoredPreferencePayload = {};
     _mustVisit.clear();
@@ -1460,7 +1473,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
   }
 
   Future<void> _retryPendingOperation() async {
-    if (_store == null || _busy) return;
+    if (_store == null || _busy || _server.isEmpty) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -1480,7 +1493,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
 
   Future<void> _refresh({bool showSpinner = true}) async {
     final identity = _identity;
-    if (!mounted || _store == null || identity == null || _refreshing) return;
+    if (!mounted || _store == null || identity == null || _refreshing || _server.isEmpty) return;
     if (mounted) {
       setState(() {
         _refreshing = true;
@@ -2303,7 +2316,16 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                                 const SizedBox(height: 10),
                               ],
                               _onlineWelcomeBanner(),
-                              if (_server != _defaultApiBase)
+                              if (_server.isEmpty && _pendingOperation == null) ...[
+                                const SizedBox(height: 12),
+                                const Text('第七周测试版 · 首次使用请先设置本场服务。', style: _factLabel),
+                                const SizedBox(height: 6),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.settings_outlined),
+                                  label: const Text('设置本场服务'),
+                                  onPressed: _busy ? null : _chooseServer,
+                                ),
+                              ] else if (_server.isNotEmpty)
                                 Text('当前服务  $_server', style: _factLabel),
                               const SizedBox(height: 12),
                               if (_pendingOperation != null) _pendingCard(),
@@ -4200,7 +4222,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                   child: const Text('使用团队演练日期 · 2026-12-05')),
               FilledButton.icon(
                 onPressed:
-                    _busy || _pendingOperation != null ? null : _createRoom,
+                    _busy || _server.isEmpty || _pendingOperation != null ? null : _createRoom,
                 icon: const Icon(Icons.add_home_work_outlined),
                 label: const Text('创建房间'),
               ),
@@ -4219,7 +4241,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed:
-                    _busy || _pendingOperation != null ? null : _joinRoom,
+                    _busy || _server.isEmpty || _pendingOperation != null ? null : _joinRoom,
                 icon: const Icon(Icons.group_add_outlined),
                 label: const Text('输入邀请码加入'),
               ),
@@ -4401,11 +4423,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage>
                   TextButton(
                     onPressed: () async {
                       final text =
-                          '来「${snapshot?.roomName ?? '同行计划'}」一起规划行程吧！打开同行计划 App，输入邀请码：${identity.inviteCode!}'
-                          '${_server == _defaultApiBase ? "" : "\n请先在房间右上角的设置中填写：$_server"}';
+                          '请打开「同行计划·测试」，向主持人核对本场服务后，输入邀请码：${identity.inviteCode!}';
                       await Clipboard.setData(ClipboardData(text: text));
                       if (mounted) {
-                        setState(() => _notice = '已复制邀请文案，可直接粘贴到微信群。');
+                        setState(() => _notice = '邀请文案已复制，请只发给本组成员。');
                       }
                     },
                     style: TextButton.styleFrom(
